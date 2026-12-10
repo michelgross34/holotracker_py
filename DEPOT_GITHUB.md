@@ -7,7 +7,8 @@
 - Commit local initial : `5ead13f` sur `main`.
 - Le dépôt distant GitHub est `https://github.com/michelgross34/holotracker_py`.
 - La branche `main` a été envoyée et suit `origin/main`.
-- La mise à jour `ef878be` est enregistrée localement, mais son envoi a échoué faute d'identifiants GitHub disponibles dans cette session (`SEC_E_NO_CREDENTIALS`). Relancer `git push` depuis un terminal authentifié pour publier `ORIGINE.md` et ce rapport.
+- Les commits jusqu'à `774574c` ont été envoyés à GitHub par l'utilisateur. Les changements effectués ensuite restent locaux tant qu'un `git push` n'a pas réussi.
+- Le dernier `git push` depuis cette session a échoué faute d'identifiants GitHub disponibles (`SEC_E_NO_CREDENTIALS`).
 
 ## Contenu exclu
 

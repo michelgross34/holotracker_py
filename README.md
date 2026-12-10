@@ -1,25 +1,26 @@
 # HoloTracker Python Unified V2
 
-Guide: [doc/GUIDE_UTILISATION.md](doc/GUIDE_UTILISATION.md) et [PDF](doc/GUIDE_UTILISATION.pdf).
+This repository contains a modified version of the HoloTracker code. The upstream HoloTracker repository remains unchanged: [DigitalHolography/HoloTracker](https://github.com/DigitalHolography/HoloTracker).
 
-Placer les fichiers BMP directement dans data/film_0 (ou le dossier --dataset). Le nombre de BMP détermine la durée du film. La moyenne temporelle est retirée par division par défaut (`--mean-mode divide`) ; utiliser --no-remove-mean pour désactiver cette correction.
+## Modifications
+
+1. The graphical user interface is no longer used. The program is controlled from the command line.
+2. The code runs HoloTracker's Locate stage with all available localization methods and saves the resulting dictionaries in separate directories.
+3. The code adjusts the MAD threshold to find settings that produce the best localization results.
+4. It selects the most suitable dictionary, or combination of dictionaries, for tracking.
+5. The tracking code is the same as HoloTracker's, but tracking is run in both forward and reverse time order.
+6. After tracking, the trajectory file is checked and post-processed to improve trajectory quality. The post-processing steps can correct velocity discontinuities, crossings, gaps, branches, isolated points, and some detections near image edges or at low Z.
+
+## Usage
+
+Place the BMP input frames in `data/film_0` or provide another directory with `--dataset`. The number of BMP files determines the sequence length.
 
 ```powershell
 python tracking_unified.py --dataset data/film_0 --out results/film_0 --tracking all
 ```
 
-Ouverture numérique par défaut : 0,8. Pour les anciens benchmarks, utiliser `--remove-mean --na 1.33`.
+By default, the temporal mean is removed using division (`--mean-mode divide`), the numerical aperture is 0.8, adaptive MAD thresholding is enabled, and `--tracking all` compares forward, backward, and consensus tracking. Use `--no-remove-mean` to keep the original signal, or `--mean-mode subtract` to subtract the temporal mean.
 
-Pour soustraire la moyenne : `--mean-mode subtract` (alias `substract`).
+With `--focus all` (the default), the program compares the individual localization methods and their pairwise combinations. It records the selection and scores in `selection.csv`. Post-processing is enabled by default; `--postprocess 0` disables all post-tracking corrections. Each correction also has an individual command-line option.
 
-Seuillage adaptatif MAD actif par défaut (`--adaptive-mad`). Pour conserver un multiplicateur local fixe : `--no-adaptive-mad --mad 25`.
-
-`--focus all` (defaut) compare les sept suivis individuels et leurs accords/fusions par paires. Pour un seul critere : `--focus arithmetic`, par exemple. Le choix et les scores sont dans `selection.csv`.
-
---tracking all (default) compares forward, backward and both (consensus) jointly with --focus. Use --tracking forward, backward or both to restrict. Options: --rx, --rz, --memory, --min-track, --predictor, --span, --adaptive-stop, --adaptive-step, --link-strategy. See the guide.
-
-Predictor: --predictor 0 (default) or --predictor 1. See GUIDE_UTILISATION for all options and defaults, Locate dictionaries and selection score.
-
-Postprocessing: --postprocess 0 disables all nine corrections; each has its own 0/1 option (default 1). See guide sections 8-11 for the complete option list, Python modules, execution order and output tables.
-
-Les sections 7, 9, 10 et 12 du guide indiquent les fichiers Python et les fonctions responsables de chaque étape du pipeline.
+See the [user guide](doc/GUIDE_UTILISATION.md) and [PDF guide](doc/GUIDE_UTILISATION.pdf) for all options, output files, processing steps, and defaults. Python dependencies are listed in `requirements.txt`.
