@@ -4,6 +4,7 @@
 
 - Code et documentation préparés dans le dépôt Git local `holotracker_py`.
 - Cible prévue : `michelgross34/holotracker_py`, en privé.
+- Commit local initial : `5ead13f` sur `main`.
 - Le dépôt distant GitHub n'a pas encore été créé et aucun envoi n'a été effectué.
 - L'interface GitHub de cette session n'est pas accessible à l'automatisation ; le connecteur GitHub disponible ne permet pas de créer un dépôt.
 
