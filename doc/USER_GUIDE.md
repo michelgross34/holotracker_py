@@ -1,8 +1,8 @@
-# HoloTracker Python - guide d'utilisation
+# HoloTracker Python - User Guide
 
-## 1. Lancer le calcul : toutes les options d'entrée
+## 1. Running the pipeline: input options
 
-Depuis PowerShell, se placer dans le répertoire du projet. Les BMP monochromes 8 bits sont directement dans --dataset. Le nombre N de fichiers BMP fixe automatiquement la longueur du film. Le tri est numérique naturel ; aucun fichier de calibration ni vérité terrain n'est nécessaire. Python 3.11, requirements.txt et NVIDIA/CUDA compatible sont requis.
+In PowerShell, change to the project directory. Put 8-bit grayscale BMP files directly in `--dataset`. The number N of BMP files determines the sequence length. Files are sorted in natural numeric order. No calibration file or ground truth is required. Python 3.11, the packages in `requirements.txt`, and a compatible NVIDIA/CUDA setup are required.
 
 ```powershell
 cd E:/msna6/test_chat_on_steroid/holotracker_py
@@ -10,69 +10,69 @@ python tracking_unified.py --dataset data/film_0 `
     --out results/film_0
 ```
 
-Depuis le répertoire du projet, les résultats détaillés sont enregistrés dans `results/film_0`, soit `holotracker_py/results/film_0` depuis le répertoire parent. Le fichier final des trajectoires est `holotracker_py/results/film_0/tracks.csv`.
+Detailed results are saved in `results/film_0` relative to the project directory (`holotracker_py/results/film_0` from its parent directory). The final trajectory file is `holotracker_py/results/film_0/tracks.csv`.
 
-| Option | Défaut | Valeurs / fonction |
+| Option | Default | Values / purpose |
 |---|---|---|
-| --dataset | Obligatoire | Dossier contenant les BMP |
-| --out | Obligatoire | Dossier de résultats |
-| --nx | 1024 | Largeur, pixels (entier >= 64) |
-| --ny | 1024 | Hauteur, pixels (entier >= 64) |
-| --dx | 0.175 | Pas XY, µm (> 0) |
-| --dz | 0.5 | Pas Z, µm (> 0) |
-| --nz | 200 | Nombre de plans (entier >= 25) |
-| --na | 0.8 | Ouverture numérique (0 < NA <= 1,33) |
-| --high-pass / --radius-off | 15 | Rayon central rejeté, pixels FFT ; 0 = off |
-| --low-pass | 0 | Rayon extérieur, pixels FFT ; 0 = off |
-| --remove-mean | Actif | Retirer le fond temporel |
-| --no-remove-mean | Inactif | Conserver le signal brut |
-| --mean-mode | divide | divide / subtract |
-| --mad | 25 | Multiplicateur local K (entier 1 à 100) |
-| --adaptive-mad | Actif | Subdivision adaptative |
-| --no-adaptive-mad | Inactif | Multiplicateur K fixe |
-| --focus | all | all / variance / tenegrad / gradient / laplacian / intensity / arithmetic / geometric |
-| --selection | legacy | legacy / all : stratégie de sélection du candidat de tracking. legacy compare le suivi arithmetic au candidat fusionné arithmetic/TENEGRAD ; all évalue les candidats individuels, d'accord et fusionnés. legacy donne souvent les meilleurs résultats dans les cas testés. |
+| `--dataset` | Required | Directory containing the BMP files |
+| `--out` | Required | Output directory |
+| `--nx` | 1024 | Width in pixels (integer >= 64) |
+| `--ny` | 1024 | Height in pixels (integer >= 64) |
+| `--dx` | 0.175 | XY pixel spacing, µm (> 0) |
+| `--dz` | 0.5 | Z spacing, µm (> 0) |
+| `--nz` | 200 | Number of planes (integer >= 25) |
+| `--na` | 0.8 | Numerical aperture (0 < NA <= 1.33) |
+| `--high-pass` / `--radius-off` | 15 | Rejected central FFT radius in pixels; 0 disables it |
+| `--low-pass` | 0 | Outer FFT radius in pixels; 0 disables it |
+| `--remove-mean` | On | Remove the temporal background |
+| `--no-remove-mean` | Off | Keep the raw signal |
+| `--mean-mode` | `divide` | `divide` or `subtract` |
+| `--mad` | 25 | Local threshold multiplier K (integer 1 to 100) |
+| `--adaptive-mad` | On | Enable adaptive subdivision |
+| `--no-adaptive-mad` | Off | Use a fixed K multiplier |
+| `--focus` | `all` | `all`, `variance`, `tenegrad`, `gradient`, `laplacian`, `intensity`, `arithmetic`, or `geometric` |
+| `--selection` | `legacy` | `legacy` or `all`: tracking-candidate selection. `legacy` compares the arithmetic tracking with the historical arithmetic/TENEGRAD fused candidate; `all` evaluates individual, agreement, and fused candidates. `legacy` often performs best in tested cases. |
 
-`--focus` choisit les critères Locate calculés (all par défaut). `--selection` choisit les candidats évalués pour le tracking (legacy par défaut). Ce sont deux options indépendantes. Le mode `all` de `--selection` réalise une recherche exhaustive ; le mode `legacy` suit la stratégie historique arithmetic/TENEGRAD.
+`--focus` selects the Locate criteria to compute (`all` by default). `--selection` selects the candidates to evaluate for tracking (`legacy` by default). These options are independent. `--selection all` performs an exhaustive search; `legacy` uses the historical arithmetic/TENEGRAD strategy.
 
-Les paramètres optiques fixes sont lambda = 0,660 µm et indice du milieu 1,33. Tous les BMP doivent correspondre à nx et ny. Par défaut : plans Z de 0 à 99,5 µm. Un pas axial deux fois plus petit avec deux fois plus de plans conserve environ la même profondeur et double la mémoire des volumes. La limite d'indexation CUDA est nx*ny*nz < 2^31.
+The fixed optical parameters are λ = 0.660 µm and medium refractive index 1.33. All BMP files must have dimensions `nx` by `ny`. By default, Z planes range from 0 to 99.5 µm. Halving `dz` and doubling `nz` keeps approximately the same depth and doubles volume memory. CUDA indexing requires `nx*ny*nz < 2^31`.
 
-## 2. Paramètres de tracking et options de reprise
+## 2. Tracking parameters and restart options
 
-| Option | Défaut | Valeurs / fonction |
+| Option | Default | Values / purpose |
 |---|---|---|
-| --tracking / --tracking-mode | both | both / all / forward / backward |
-| --rx / --search-range-xy | 5 | Rayon XY, µm (> 0) |
-| --rz / --search-range-z | 5 | Rayon Z, µm (> 0) |
-| --memory | 3 | Images manquantes tolérées (entier >= 0) |
-| --min-track | 30 | Mesures minimales après reconnexion (>= 1) |
-| --predictor | 0 | 0 = désactivé ; 1 = activé |
-| --no-predictor | Inactif | Alias de --predictor 0 |
-| --span | 5 | Positions pour estimer la vitesse (>= 1) |
-| --adaptive-stop | 0 | Rayon minimal adaptatif, µm ; 0 = off |
-| --adaptive-step | 0.95 | Facteur de réduction (entre 0 et 1 exclus) |
-| --link-strategy | auto | auto / recursive / nonrecursive / numba / hybrid / drop |
-| --reuse-dicts | Inactif | Réutiliser les dictionnaires existants |
-| --dicts | Aucun | Chemin des dictionnaires ; exige --reuse-dicts |
-| --help / -h | Inactif | Afficher toutes les options |
+| `--tracking` / `--tracking-mode` | `both` | `both`, `all`, `forward`, or `backward` |
+| `--rx` / `--search-range-xy` | 5 | XY search radius, µm (> 0) |
+| `--rz` / `--search-range-z` | 5 | Z search radius, µm (> 0) |
+| `--memory` | 3 | Number of missing frames allowed (integer >= 0) |
+| `--min-track` | 30 | Minimum measurements after reconnection (>= 1) |
+| `--predictor` | 0 | 0 = off; 1 = on |
+| `--no-predictor` | Off | Alias for `--predictor 0` |
+| `--span` | 5 | Positions used to estimate velocity (>= 1) |
+| `--adaptive-stop` | 0 | Minimum adaptive radius, µm; 0 disables it |
+| `--adaptive-step` | 0.95 | Radius reduction factor (strictly between 0 and 1) |
+| `--link-strategy` | `auto` | `auto`, `recursive`, `nonrecursive`, `numba`, `hybrid`, or `drop` |
+| `--reuse-dicts` | Off | Reuse existing dictionaries |
+| `--dicts` | None | Dictionary path; requires `--reuse-dicts` |
+| `--help` / `-h` | Off | Show all options |
 
-**Sens de suivi.** `forward` suit la séquence dans l'ordre chronologique. `backward` la suit en sens inverse, puis restaure les indices d'image. `both` (défaut) exécute les deux sens et ne conserve dans le consensus que les liaisons communes aux deux suivis. `all` calcule ces trois candidats (`both`, `forward`, `backward`), les compare selon leur score et retient le meilleur ; le résultat final peut donc être un suivi dans un seul sens plutôt que le consensus.
+**Tracking direction.** `forward` processes frames in chronological order. `backward` processes them in reverse, then restores the original frame indices. `both` (the default) runs both directions and keeps only links shared by both runs in the consensus. `all` computes all three candidates (`both`, `forward`, and `backward`), scores them, and keeps the best; the final result may therefore be a one-direction track rather than the consensus.
 
-**Prédicteur.** Avec --predictor 1, la recherche est centrée sur la position prédite par régression linéaire de la vitesse sur les dernières positions (au plus --span). Avec 0 (défaut), TrackPy utilise la dernière position. --span intervient aussi dans la reconnexion, même sans prédicteur. Les rayons définissent une porte ellipsoïdale ; --memory permet de retrouver une particule après une absence. --min-track est limité au nombre N d'images.
+**Predictor.** With `--predictor 1`, the search is centered on a position predicted by linear regression over recent positions (up to `--span`). With the default value 0, TrackPy uses the last position. `--span` also affects reconnection when the predictor is off. The radii define an ellipsoidal gate; `--memory` allows a particle to be recovered after a gap. `--min-track` is capped at the number N of frames.
 
-**Recherche adaptative TrackPy.** Distincte du MAD adaptatif de localisation : en cas de sous-réseau trop dense, un --adaptive-stop positif (inférieur à min(rx,rz)) permet de réduire les rayons par --adaptive-step. Le solveur --link-strategy traite les sous-réseaux ; drop peut abandonner des liaisons ambiguës. Les autres seuils de correction du pipeline restent indépendants de ces options.
+**Adaptive TrackPy search.** This is separate from adaptive MAD localization. If a subnet is too dense, a positive `--adaptive-stop` smaller than `min(rx,rz)` allows the radii to be reduced by `--adaptive-step`. `--link-strategy` selects the subnet solver; `drop` may discard ambiguous links. Other pipeline correction thresholds are independent of these options.
 
-Les dix options de post-traitement sont répertoriées avec leurs valeurs possibles et défauts en section 8.
+The ten post-processing options and their defaults are listed in Section 8.
 
-## 3. Exemples de commandes
+## 3. Command examples
 
-**Calcul complet, paramètres par défaut :**
+**Full run with default parameters:**
 
 ```powershell
 python tracking_unified.py --dataset data/film_0 --out results/film_0
 ```
 
-**Autres dimensions et pas de reconstruction :**
+**Different dimensions and reconstruction spacing:**
 
 ```powershell
 python tracking_unified.py --dataset data/film_0 `
@@ -80,7 +80,7 @@ python tracking_unified.py --dataset data/film_0 `
     --dx 0.35 --dz 1 --nz 100
 ```
 
-**Sans retrait du fond ; ou soustraction de la moyenne :**
+**Keep the raw background, or subtract the mean:**
 
 ```powershell
 python tracking_unified.py --dataset data/film_0 `
@@ -89,14 +89,14 @@ python tracking_unified.py --dataset data/film_0 `
     --out results/film_0_sub --mean-mode subtract
 ```
 
-**Seuillage fixe et ouverture numérique ajustée :**
+**Fixed threshold and adjusted numerical aperture:**
 
 ```powershell
 python tracking_unified.py --dataset data/film_0 `
     --out results/film_0_fixed --mad 25 --no-adaptive-mad --na 0.9
 ```
 
-**Un seul critère, suivi direct, prédicteur actif :**
+**One criterion, forward tracking, predictor enabled:**
 
 ```powershell
 python tracking_unified.py --dataset data/film_0 `
@@ -104,14 +104,14 @@ python tracking_unified.py --dataset data/film_0 `
     --rx 3 --rz 5 --memory 2 --min-track 20 --predictor 1
 ```
 
-**Sélection exhaustive des candidats de tracking (mode non-default) :**
+**Exhaustive tracking-candidate selection (non-default):**
 
 ```powershell
 python tracking_unified.py --dataset data/film_0 `
     --out results/film_0_selection_all --selection all
 ```
 
-**Refaire le tracking sans recalcul optique (dictionnaires par défaut) :**
+**Rerun tracking without optical reconstruction (default dictionaries):**
 
 ```powershell
 python tracking_unified.py --dataset data/film_0 `
@@ -119,616 +119,496 @@ python tracking_unified.py --dataset data/film_0 `
     --dicts results/film_0/loc_film_bruit_fond_plat_mean_adaptive_balanced
 ```
 
-Utiliser le même film et les mêmes paramètres de localisation que lors de la production des dictionnaires. Les BMP restent requis pour les refocalisations. Toute modification optique ou du MAD exige des dictionnaires compatibles. Employer un dossier de sortie neuf pour conserver les résultats précédents. Les protocoles anciens sans empreintes ne sont pas réutilisables. Pour les réglages optiques des anciens benchmarks : --remove-mean --mean-mode divide --na 1.33 (le tracking automatique actuel a évolué).
+Use the same film and localization parameters that produced the dictionaries. The BMP files are still needed for refocusing. Any change to optical parameters or MAD requires compatible dictionaries. Use a new output directory to preserve previous results. Older protocols without fingerprints cannot be reused. For optical settings from older benchmarks, use `--remove-mean --mean-mode divide --na 1.33` (the current automatic tracking has changed).
 
-## 4. Dictionnaires produits par Locate
+## 4. Dictionaries produced by Locate
 
-Le module reconstruct_common.py réalise la localisation (Locate) et écrit les dictionnaires avec save. Il appelle les fonctions de geometry.py, historical/CCL3D.py et adaptive_ccl.py. Un dictionnaire est un tableau CSV de détections indépendantes, une ligne par composante connexe retenue dans un hologramme. Ce n'est pas encore une trajectoire : les numéros de particules sont locaux à chaque image.
+`reconstruct_common.py` performs localization (Locate) and writes dictionaries with `save`. It calls functions from `geometry.py`, `historical/CCL3D.py`, and `adaptive_ccl.py`. A dictionary is a CSV table of independent detections, with one row per connected component retained in a hologram. It is not yet a trajectory: particle indices are local to each frame.
 
-| Option --focus | Nom du CSV (sans .csv) |
+| `--focus` option | CSV filename (without `.csv`) |
 |---|---|
-| variance | SUM_OF_VARIANCE |
-| tenegrad | TENEGRAD |
-| gradient | SUM_OF_GRADIENT |
-| laplacian | SUM_OF_LAPLACIAN |
-| intensity | SUM_OF_INTENSITY |
-| arithmetic | MEAN_ARITH_ALL |
-| geometric | MEAN_GEO_ALL |
-| all (défaut) | Les sept fichiers ci-dessus |
+| `variance` | `SUM_OF_VARIANCE` |
+| `tenegrad` | `TENEGRAD` |
+| `gradient` | `SUM_OF_GRADIENT` |
+| `laplacian` | `SUM_OF_LAPLACIAN` |
+| `intensity` | `SUM_OF_INTENSITY` |
+| `arithmetic` | `MEAN_ARITH_ALL` |
+| `geometric` | `MEAN_GEO_ALL` |
+| `all` (default) | All seven files above |
 
-Soit A l'amplitude du champ reconstruit dans un plan, M la moyenne locale 9 x 9, gx et gy ses dérivées Sobel, et L son Laplacien discret. Les cinq cartes sont V = M[(A-M[A])²], T = M[sqrt(gx²+gy²)], G = M[gx²+gy²], P = M[L²], I = M[A²]. Les deux cartes combinées sont la moyenne arithmétique (V+T+G+P+I)/5 et la moyenne géométrique exp(moyenne des cinq logarithmes des cartes + 10^-10). Ces cartes ne sont pas normalisées individuellement. Les deux moyennes combinent des volumes de focalisation AVANT la segmentation, pas des listes de positions.
+Let A be the reconstructed field amplitude in a plane, M the local 9×9 mean, gx and gy its Sobel derivatives, and L its discrete Laplacian. The five maps are V = M[(A-M[A])²], T = M[sqrt(gx²+gy²)], G = M[gx²+gy²], P = M[L²], and I = M[A²]. The combined maps are the arithmetic mean (V+T+G+P+I)/5 and the geometric mean exp(mean of the five map logarithms + 10^-10). The maps are not individually normalized. The two means combine focusing volumes BEFORE segmentation; they do not combine lists of positions.
 
-| Colonne | Contenu |
+| Column | Contents |
 |---|---|
-| frame | Indice d'image, 0 à N-1 |
-| particle | Indice local de détection dans cette image |
-| x, y, z | Centroïde pondéré par le critère, en µm |
-| voxels | Nombre de voxels de la composante connexe |
-| MAD | Multiplicateur K retenu (adaptatif uniquement) |
-| parent | Identifiant de la composante initiale (adaptatif uniquement) |
+| `frame` | Frame index, 0 to N-1 |
+| `particle` | Detection index local to this frame |
+| `x`, `y`, `z` | Criterion-weighted centroid, µm |
+| `voxels` | Number of voxels in the connected component |
+| `MAD` | Selected K multiplier (adaptive mode only) |
+| `parent` | Initial component identifier (adaptive mode only) |
 
-Par défaut, --focus all --adaptive-mad produit 14 CSV consolidés : sept au seuil fixe et sept après subdivision adaptative. Les dossiers sont loc_film_bruit_fond_plat_mean et loc_film_bruit_fond_plat_mean_adaptive_balanced. Seul le jeu adaptatif est transmis au tracking par défaut. --no-adaptive-mad ne calcule et n'utilise que les sept dictionnaires fixes. Avec un seul critère, un CSV par jeu est produit. Le nom des dossiers inclut raw, mean ou subtract selon la normalisation, et un suffixe pour les réglages non standards de K ou de focus.
+By default, `--focus all --adaptive-mad` produces 14 consolidated CSV files: seven with a fixed threshold and seven after adaptive subdivision. The directories are `loc_film_bruit_fond_plat_mean` and `loc_film_bruit_fond_plat_mean_adaptive_balanced`. Only the adaptive set is passed to tracking by default. `--no-adaptive-mad` computes and uses only the seven fixed dictionaries. With a single criterion, one CSV per set is produced. Directory names include `raw`, `mean`, or `subtract` according to normalization, and a suffix for non-standard K or focus settings.
 
-Chaque dossier contient aussi by_frame/ (CSV par image, marqueurs .done, et journaux *_splits.csv pour l'adaptatif) et protocol.json (géométrie, réglages, critères et empreintes des BMP).
+Each directory also contains `by_frame/` (per-frame CSV files, `.done` markers, and adaptive `*_splits.csv` logs) and `protocol.json` (geometry, settings, criteria, and BMP fingerprints).
 
-## 5. Comment les dictionnaires sont choisis pour TrackPy
+## 5. How dictionaries are selected for TrackPy
 
-`--focus` contrôle les critères de localisation ; `--selection` contrôle la recherche des candidats de tracking. Les deux valeurs par défaut sont `--focus all` et `--selection legacy`. Le mode legacy compare un suivi du dictionnaire arithmetic à une fusion historique construite à partir des dictionnaires arithmetic et TENEGRAD. Il donne souvent les meilleurs résultats dans les cas testés, sans garantie pour chaque jeu de données. Le mode `--selection all` teste les critères et les associations par paires, puis classe les trajectoires sans vérité terrain ni nombre théorique de particules.
+`--focus` controls localization criteria; `--selection` controls the tracking-candidate search. The defaults are `--focus all` and `--selection legacy`. `legacy` compares tracking on the arithmetic dictionary with a historical fusion built from the arithmetic and TENEGRAD dictionaries. It often performs best in tested cases, but this is not guaranteed for every dataset. `--selection all` tests individual criteria and pairwise associations, then ranks the trajectories without ground truth or a theoretical particle count.
 
-Les trois familles de candidats décrites ci-dessous (dictionnaires individuels, accords et fusions) détaillent le mode exhaustif `--selection all`.
+The three candidate families below (individual dictionaries, agreements, and track fusions) describe exhaustive `--selection all` mode.
 
-**1. Dictionnaires individuels.** Code : focus_selection.py (select_candidates), tracking_simple.py (clean, link_trackpy, run_modes, consensus, join_fragments, filter_tracks). Les sept CSV servent séparément d'entrée à TrackPy. Les points invalides et ceux de la bande XY de quatre pixels sont exclus. Les positions sont associées selon le rayon, la mémoire et le prédicteur choisis. Les fragments sont reconnectés et les pistes courtes filtrées.
+**1. Individual dictionaries.** Code: `focus_selection.py` (`select_candidates`), `tracking_simple.py` (`clean`, `link_trackpy`, `run_modes`, `consensus`, `join_fragments`, `filter_tracks`). Each of the seven CSV files is passed to TrackPy separately. Invalid points and points within a four-pixel XY border are excluded. Positions are linked using the selected radius, memory, and predictor. Fragments are reconnected and short tracks are filtered.
 
-**2. Dictionnaires d'accord.** Code : tracking_unified.py (accord) et tracking_simple.py (run_modes). Pour chacune des 21 paires de critères, on apparie les détections image par image par l'algorithme hongrois, avec une distance XYZ maximale de 1,5 µm. Seuls les couples appariés sont retenus ; leur milieu XYZ forme une nouvelle détection. TrackPy traite ce nouveau dictionnaire. Cela réduit les détections isolées mais peut perdre des positions visibles avec un seul critère.
+**2. Agreement dictionaries.** Code: `tracking_unified.py` (`accord`) and `tracking_simple.py` (`run_modes`). For each of the 21 criterion pairs, detections are matched frame by frame with the Hungarian algorithm, using a maximum XYZ distance of 1.5 µm. Only matched pairs are retained; their XYZ midpoint becomes a new detection. TrackPy processes this dictionary. This reduces isolated detections but may lose positions detected by only one criterion.
 
-**3. Fusion des suivis.** Code : tracking_fusion.py (align, fuse), appelé par focus_selection.py (select_candidates). Chaque accord constitue un squelette de trajectoires. Le suivi individuel de meilleur score des deux critères sert de donneur (exception historique : arithmétique pour ARITH/TENEGRAD). L'appariement des pistes exige des votes spatiaux à 0,8 µm, au moins 5 votes et une pureté de 80 %. Des positions manquantes sont récupérées du donneur si elles restent compatibles avec la trajectoire, sans doublon. La fusion intervient APRES les appels à TrackPy, et non comme un nouveau dictionnaire soumis à TrackPy.
+**3. Track fusion.** Code: `tracking_fusion.py` (`align`, `fuse`), called by `focus_selection.py` (`select_candidates`). Each agreement provides a track skeleton. The better-scoring individual track from the two criteria is used as the donor (historical exception: arithmetic is used for ARITH/TENEGRAD). Track matching requires spatial votes within 0.8 µm, at least 5 votes, and 80% purity. Missing positions are recovered from the donor if compatible with the track and not duplicated. Fusion occurs AFTER TrackPy calls; it is not a new dictionary passed to TrackPy.
 
-| Candidats en --selection all | Par sens | Avec --tracking all |
+| Candidates in `--selection all` | Per direction | With `--tracking all` |
 |---|---:|---:|
-| Suivis individuels | 7 | 21 |
-| Suivis sur les accords | 21 | 63 |
-| Fusions de suivis | 21 | 63 |
-| Total maximal | 49 | 147 |
+| Individual tracks | 7 | 21 |
+| Agreement tracks | 21 | 63 |
+| Track fusions | 21 | 63 |
+| Maximum total | 49 | 147 |
 
-En mode --selection all avec --tracking all, forward et backward sont calculés une seule fois par dictionnaire individuel ou accord ; both est dérivé de ces deux suivis. Des candidats vides ou indisponibles peuvent être exclus. Avec --focus variance, par exemple, seul ce critère est suivi, dans les sens demandés ; ni accord ni fusion multicritère.
+With `--selection all --tracking all`, forward and backward are computed only once for each individual or agreement dictionary; `both` is derived from those runs. Empty or unavailable candidates may be skipped. For example, with `--focus variance`, only that criterion is tracked in the requested directions; no multi-criterion agreement or fusion is created.
 
-Le score détaillé est décrit à la page suivante. Le meilleur candidat est conservé avant les corrections de vitesse, croisements, Hermite, récupération terminale et refocalisation. En mode individuel, les corrections nécessitant plusieurs dictionnaires sont désactivées. Le score de sélection ne constitue pas une garantie d'identité correcte.
+The detailed score is described on the following page. The top candidate is kept before velocity, crossing, Hermite, terminal-recovery, and refocusing corrections. In individual-criterion mode, corrections requiring multiple dictionaries are disabled. The selection score does not guarantee correct particle identity.
 
-## 6. Score de sélection et fichiers de tracking
+## 6. Selection score and tracking files
 
-Pour chaque candidat, tracking_unified.py (score) et focus_selection.py (support_score, select_candidates) calculent le score S suivant, avant interpolation :
+For each candidate, `tracking_unified.py` (`score`) and `focus_selection.py` (`support_score`, `select_candidates`) calculate this score before interpolation:
 
-S = N_mesures - 12 E_int - 2 E_bord - 0,5 H - P
+`S = N_measured - 12 E_internal - 2 E_boundary - 0.5 H - P`
 
-| Terme | Signification |
+| Term | Meaning |
 |---|---|
-| N_mesures | Nombre de positions retenues |
-| E_int | Extrémités inexpliquées à l'intérieur du volume |
-| E_bord | Extrémités proches du bord (4 µm) |
-| H | Nombre de positions manquantes dans les trous internes |
-| P | Pénalité de concordance multicritère |
+| `N_measured` | Number of retained positions |
+| `E_internal` | Unexplained endpoints inside the volume |
+| `E_boundary` | Endpoints within 4 µm of a boundary |
+| `H` | Number of missing positions in internal gaps |
+| `P` | Multi-criterion support penalty |
 
-Les extrémités au premier ou dernier instant du film ne sont pas pénalisées. En mode --selection all, pour --focus all, les détections des sept dictionnaires sont regroupées par image, avec appariement à 0,85 µm. Chaque groupe conserve une position mesurée (priorité arithmétique puis TENEGRAD) et le nombre de critères qui le soutiennent. Les positions du candidat sont appariées à ces groupes, à 1 µm au maximum. P = N0 + 0,75 N1 + 0,25 N2, où Nk compte les positions soutenues par k critères. Aucun coût supplémentaire pour 3 critères ou plus. En mode --selection legacy ou avec un seul critère, P = 0.
+Endpoints at the first or last frame are not penalized. With `--selection all --focus all`, detections from the seven dictionaries are grouped by frame, matching within 0.85 µm. Each group retains one measured position (arithmetic first, then TENEGRAD) and the number of supporting criteria. Candidate positions are matched to these groups within 1 µm. `P = N0 + 0.75 N1 + 0.25 N2`, where Nk counts positions supported by k criteria. There is no additional cost for 3 or more criteria. With `--selection legacy` or a single criterion, P = 0.
 
-Le candidat de score maximal est retenu. En cas d'égalité, le premier évalué est conservé (arithmétique en premier ; both avant forward et backward si all). Le score est une heuristique sans vérité terrain : il favorise les mesures nombreuses, continues et concordantes, mais ne garantit pas la meilleure IDF1.
+The highest-scoring candidate is selected. Ties keep the first candidate evaluated (arithmetic first; `both` before `forward` and `backward` when using `all`). This is a ground-truth-free heuristic: it favors numerous, continuous, mutually supported measurements but does not guarantee the best IDF1.
 
-| Fichier | Contenu |
+| File | Contents |
 |---|---|
-| selection.csv | Critères, sens, scores, statut et selected=True du gagnant |
-| selected_tracking.csv | Pistes sélectionnées avant corrections |
-| tracks.csv | Trajectoires finales |
-| stages.csv | Bilan de chaque étape |
-| *_events.csv | Corrections acceptées |
-| run.json | Réglages, candidat retenu et empreintes sources |
-| frames.csv | Indice, nom et empreinte de chaque BMP |
+| `selection.csv` | Criteria, direction, scores, status, and `selected=True` for the winner |
+| `selected_tracking.csv` | Selected tracks before corrections |
+| `tracks.csv` | Final trajectories |
+| `stages.csv` | Summary of each processing stage |
+| `*_events.csv` | Accepted corrections |
+| `run.json` | Settings, selected candidate, and source fingerprints |
+| `frames.csv` | Frame index, filename, and BMP fingerprint |
 
-Le CSV final tracks.csv contient frame, trajectory (identifiant de piste), det_id (identifiant unique de position), x,y,z (µm), estimated et source. Les estimations temporelles portent estimated=True et det_id négatif. Les positions optiquement mesurées portent estimated=False. Les colonnes de provenance de fusion peuvent aussi être présentes. CSV : virgule comme séparateur, point décimal.
+The final `tracks.csv` contains `frame`, `trajectory` (track ID), `det_id` (unique position ID), `x,y,z` (µm), `estimated`, and `source`. Temporal estimates have `estimated=True` and a negative `det_id`. Optically measured positions have `estimated=False`. Fusion provenance columns may also be present. CSV uses commas as separators and periods as decimal marks.
 
-## 7. Cheminement du calcul de localisation
+## 7. Localization pipeline
 
-1. **Lecture du film.** Code : geometry.py (bmp_paths, film_info, validate) et reconstruct_common.py (lecture et validation des BMP). Trier les BMP du dossier --dataset ; déterminer N, vérifier nx et ny. --dx fixe l'échelle latérale.
+1. **Read the sequence.** `geometry.py` (`bmp_paths`, `film_info`, `validate`) and `reconstruct_common.py` read and validate the BMPs. Sort the files in `--dataset`, determine N, and check `nx` and `ny`. `--dx` sets the lateral scale.
+2. **Remove the temporal background.** `geometry.py` (`temporal_background`, `clean_hologram`), called by `reconstruct_common.py`, computes B(x,y), the pixelwise mean of the N holograms. By default (`--remove-mean --mean-mode divide`), use I/B. `subtract` computes I-B and shifts its minimum to zero. `--no-remove-mean` retains I. Normalization may attenuate stationary objects.
+3. **Frequency filtering.** `geometry.py` (`spectral_grid`) builds the mask; `reconstruct_common.py` applies it to the 2D FFT. `--high-pass` (15 FFT pixels) rejects the central disk around k=0. Positive `--low-pass` limits the outer radius. `--na` (0.8 by default) limits spatial frequency to NA/λ in vacuum (λ = 0.660 µm). The mask also excludes evanescent waves. The filters are combined by intersection.
+4. **Axial propagation.** `reconstruct_common.py` loops over Z planes and performs inverse CuPy FFTs; `geometry.py` provides kz. Multiply the filtered spectrum by exp(i*kz*z), with kz from dispersion in a medium of index 1.33. `--dz` and `--nz` set z = 0, dz, ..., (nz-1)dz.
+5. **Focusing.** `reconstruct_common.py` (`maps`, `box`) computes maps; `historical/focus.py` (`focus`) provides a numerical reference check. Compute five base criteria and two means on the field amplitude. Propagation is shared; `--focus` selects which maps to use.
+6. **Local MAD.** `historical/CCL3D.py` (`mailles_fond_mad`, `calc_threshold_local`) and `reconstruct_common.py` (`locate`) or `adaptive_ccl.py` (`adapt`) perform CuPy 26-connected segmentation. In 64×64×25 voxel cells (XY,Z), estimate the median b and median absolute deviation MAD. Interpolate threshold T = b + K × 1.4826 × MAD through the volume. `--mad` sets K; it is not a distance or percentage. K=25 by default; K=15 is more sensitive and K=35 more selective. Voxels above T are grouped using 26-connectivity.
+7. **Automatic adjustment.** `adaptive_ccl.py` (`adapt`, `split_candidates`, `choose`) examines components of at least 50 voxels whose Z extent reaches 2 µm or XY extent reaches 0.8 µm. `--adaptive-mad` raises local K in steps of 5, up to 100. A split into 2 to 4 cores is accepted if the cores have at least 18 voxels, are separated and contrasted, and persist at the next threshold. The first accepted threshold is used; otherwise the original component remains. `--no-adaptive-mad` keeps K fixed, while median and MAD remain local.
+8. **Centroids.** `historical/CCL3D.py` (`CCA_CUDA_float`) creates initial components; `adaptive_ccl.py` (`split_candidates`) creates child components; `reconstruct_common.py` (`save`) writes CSVs. Each component provides a criterion-weighted position in µm and its voxel count. The dictionaries in Section 4 are saved.
+9. **Tracking.** `tracking_simple.py`, `tracking_unified.py`, `focus_selection.py`, and `tracking_fusion.py` select and link detections as described in Sections 5 and 6. The selected tracks then receive temporal corrections and, with `--focus all`, multi-criterion corrections and refocusing (using the same optical settings). The final result is `tracks.csv`.
 
-2. **Suppression du fond temporel.** Code : geometry.py (temporal_background, clean_hologram), appelé par reconstruct_common.py. Calculer B(x,y), moyenne pixel par pixel des N hologrammes. Par défaut (--remove-mean --mean-mode divide), utiliser I/B. Le mode subtract calcule I-B, puis décale le minimum à zéro. --no-remove-mean conserve I. La normalisation peut atténuer les objets immobiles.
+The optical and tracking stages do not read theoretical positions. Interpolated positions are explicitly distinguished from measurements. Thresholds were validated on synthetic sequences; their suitability should be checked for new acquisitions.
 
-3. **Filtrage fréquentiel.** Code : geometry.py (spectral_grid) pour le masque ; reconstruct_common.py pour la FFT et son application. FFT 2D ; --high-pass (15 pixels FFT) rejette le disque central k=0 ; --low-pass (0 par défaut) limite le rayon extérieur si positif. --na (0,8) limite la fréquence spatiale à NA/lambda dans le vide (lambda = 0,660 µm). Le masque exclut aussi les ondes évanescentes. Les trois filtres se combinent par intersection.
+## 8. TrackPy post-processing options
 
-4. **Propagation axiale.** Code : reconstruct_common.py (boucle sur les plans Z et FFT inverse CuPy) ; geometry.py (spectral_grid) pour kz. Multiplier le spectre filtré par exp(i*kz*z), avec kz issu de la dispersion dans le milieu d'indice 1,33. La FFT inverse donne le champ complexe pour chaque plan. --dz et --nz fixent les positions z = 0, dz, ..., (nz-1)*dz.
+Each option below accepts 0 (off) or 1 (on); the default is 1. The options are independent and the processing order is fixed. The master switch `--postprocess 0` disables the nine corrections but keeps TrackPy, dictionary selection, and initial fragment reconnection.
 
-5. **Focalisation.** Code : reconstruct_common.py (maps, box) ; historical/focus.py (focus) pour le contrôle numérique de référence. Calculer les cartes sur l'amplitude du champ : cinq critères de base et deux moyennes. La propagation est commune. --focus choisit les cartes à exploiter.
+| Option | Default | Purpose |
+|---|---:|---|
+| `--postprocess` | 1 | Master switch |
+| `--velocity-correction` | 1 | Velocity continuity |
+| `--crossing-correction` | 1 | Crossings |
+| `--interpolation` | 1 | Hermite interpolation |
+| `--terminal-recovery` | 1 | Endpoints |
+| `--branch-repair` | 1 | Spurious branch (*) |
+| `--low-refocus` | 1 | Low Z (*) |
+| `--iterative-recovery` | 1 | Iterative extension (*) |
+| `--isolated-correction` | 1 | Isolated points (*) |
+| `--edge-refocus` | 1 | Edge refocusing (*) |
 
-6. **MAD local.** Code : historical/CCL3D.py (mailles_fond_mad, calc_threshold_local) ; reconstruct_common.py (locate) ou adaptive_ccl.py (adapt) pour la segmentation 26-voisins CuPy. Dans des mailles de 64 x 64 x 25 voxels (XY,Z), estimer la médiane b et l'écart absolu médian MAD. Le seuil T = b + K x 1,4826 x MAD est interpolé dans le volume. --mad fixe K, pas une distance ni un pourcentage. K=25 par défaut ; K=15 est plus sensible, K=35 plus sélectif. Les voxels au-dessus de T sont regroupés par connexité 26.
+(*) These five operations require `--focus all`. If only one criterion is selected, they do not run even when set to 1.
 
-7. **Ajustement automatique.** Code : adaptive_ccl.py (adapt, split_candidates, choose). --adaptive-mad examine les composantes d'au moins 50 voxels dont l'étendue Z atteint 2 µm ou XY atteint 0,8 µm. K est augmenté localement par pas de 5, jusqu'à 100. Une division en 2 à 4 noyaux est acceptée si les noyaux ont au moins 18 voxels, sont séparés, contrastés et persistent au seuil suivant. Le premier seuil admissible est retenu ; sinon la composante initiale reste inchangée. --no-adaptive-mad maintient K fixe, avec médiane et MAD toujours locaux.
-
-8. **Centroïdes.** Code : historical/CCL3D.py (CCA_CUDA_float) pour les composantes initiales ; adaptive_ccl.py (split_candidates) pour les enfants ; reconstruct_common.py (save) pour les CSV. Chaque composante fournit une position pondérée par sa carte de focalisation, en µm, et sa taille en voxels. Les dictionnaires de la section 4 sont enregistrés.
-
-9. **Tracking.** Code : tracking_simple.py (link_trackpy, run_modes, consensus, join_fragments) ; tracking_unified.py (accord, score), focus_selection.py (select_candidates, support_score), tracking_fusion.py (align, fuse). Les dictionnaires alimentent la procédure de sélection décrite sections 5 et 6. Le suivi retenu bénéficie ensuite des corrections temporelles et, avec --focus all, des corrections multicritères et refocalisations (mêmes réglages optiques). Le résultat final est tracks.csv.
-
-Les étapes optiques et de tracking ne lisent pas les positions théoriques. Les positions interpolées sont explicitement distinguées des mesures. Les seuils ont été validés sur des films synthétiques ; leur pertinence doit être vérifiée pour de nouvelles acquisitions.
-
-## 8. Options des corrections après TrackPy
-
-Toutes les options de cette section prennent 0 (désactivé) ou 1 (activé). Leur valeur par défaut est 1. Elles sont indépendantes ; l'ordre de passage reste fixe. Le commutateur général --postprocess 0 désactive les neuf corrections, mais conserve TrackPy, la sélection des dictionnaires et la reconnexion initiale des fragments.
-
-| Option | Défaut | Valeurs / fonction |
-|---|---|---|
-| --postprocess | 1 | 0 / 1 : interrupteur général |
-| --velocity-correction | 1 | 0 / 1 : continuité des vitesses |
-| --crossing-correction | 1 | 0 / 1 : croisements |
-| --interpolation | 1 | 0 / 1 : Hermite |
-| --terminal-recovery | 1 | 0 / 1 : extrémités |
-| --branch-repair | 1 | 0 / 1 : branche parasite (*) |
-| --low-refocus | 1 | 0 / 1 : faible Z (*) |
-| --iterative-recovery | 1 | 0 / 1 : prolongement itératif (*) |
-| --isolated-correction | 1 | 0 / 1 : points isolés (*) |
-| --edge-refocus | 1 | 0 / 1 : refocalisation aux bords (*) |
-
-(*) Ces cinq opérations nécessitent --focus all. Si un seul critère est sélectionné, elles ne sont pas exécutées, même avec la valeur 1.
-
-Exemple : désactiver la correction de vitesse et la refocalisation aux bords, conserver les autres corrections :
+Disable velocity correction and edge refocusing while retaining the other corrections:
 
 ```powershell
 python tracking_unified.py --dataset data/film_0 `
     --out results/film_0_test --velocity-correction 0 --edge-refocus 0
 ```
 
-Exemple : obtenir le tracking sélectionné sans aucune correction postérieure :
+Keep the selected tracking result without any subsequent corrections:
 
 ```powershell
 python tracking_unified.py --dataset data/film_0 `
     --out results/film_0_trackpy --postprocess 0
 ```
 
-Pour isoler l'effet d'une correction, employer --reuse-dicts avec les mêmes paramètres de localisation et un dossier --out distinct. --interpolation 0 désactive seulement Hermite : les croisements et la récupération terminale peuvent encore produire des points estimés. Pour ne produire aucune estimation temporelle, désactiver aussi --crossing-correction et --terminal-recovery.
+To isolate a correction, use `--reuse-dicts` with the same localization parameters and a distinct `--out` directory. `--interpolation 0` disables only Hermite interpolation: crossing correction and terminal recovery may still add estimated points. To add no temporal estimates, also disable `--crossing-correction` and `--terminal-recovery`.
 
-## 9. Ordre des corrections temporelles (1 à 4)
+## 9. Temporal correction order (1-4)
 
-Entrée : selected_tracking.csv, choisi par focus_selection.py et tracking_unified.py après les suivis de tracking_simple.py et les fusions de tracking_fusion.py. Cette table contient uniquement les positions mesurées retenues avant post-traitement. Les identifiants de trajectoire peuvent changer lors des étapes suivantes.
+Input: `selected_tracking.csv`, chosen by `focus_selection.py` and `tracking_unified.py` after `tracking_simple.py` tracking and `tracking_fusion.py` fusion. It contains only selected measured positions before post-processing. Track IDs may change in later stages.
 
-**1. Continuité du vecteur vitesse.** tracking_velocity.py, repair_velocity. Régressions sur cinq positions autour d'un raccord. Si une rupture d'angle atteint 60 degrés, recherche de deux extrémités internes libres. Les deux nouveaux raccords doivent avoir des angles <= 40 degrés, vitesse <= 4,5 µm/image, gain de coût >= 2 et marge d'ambiguïté >= 0,75. La correction réaffecte les fragments sans changer leurs coordonnées ni leur nombre de mesures.
+**1. Velocity-vector continuity.** `tracking_velocity.py` (`repair_velocity`) fits five positions around a join. If an angle break reaches 60 degrees, it searches for two free internal endpoints. Both new joins must have angles <= 40 degrees, speed <= 4.5 µm/frame, cost improvement >= 2, and ambiguity margin >= 0.75. The correction reassigns fragments without changing their coordinates or number of measurements.
 
-Sorties : velocity_continuity.csv, velocity_continuity_events.csv (raccords acceptés) et velocity_candidates.csv (raccords examinés : a,b,c = identifiants des trois fragments, images du raccord, angles, coûts, gain, eligible). Les événements sont un par reconnexion, non un par position.
+Outputs: `velocity_continuity.csv`, `velocity_continuity_events.csv` (accepted joins), and `velocity_candidates.csv` (examined joins: a,b,c fragment IDs, join frames, angles, costs, gain, eligibility). Events are per reconnection, not per position.
 
-**2. Croisements.** tracking_fusion.py, resolve. Cherche un trou de 2 à 12 images associé à une autre piste proche. Prédiction linéaire entre ancrages de part et d'autre. Réattribution des mesures présentes par appariement ; distance <= 0,85 µm et écart entre les deux hypothèses >= 0,55 µm. Les associations ambiguës sont remplacées par une estimation explicite.
+**2. Crossings.** `tracking_fusion.py` (`resolve`) searches for a 2-to-12-frame gap associated with a nearby track. It linearly predicts between anchors on either side, then reassigns existing measurements by matching. Distance must be <= 0.85 µm and the difference between the two hypotheses >= 0.55 µm. Ambiguous assignments are replaced by explicit estimates.
 
-Sorties : crossings.csv et crossings_events.csv (left/right : pistes, first/last : fenêtre temporelle, removed : mesures retirées de cette fenêtre avant réattribution, mode, method).
+Outputs: `crossings.csv` and `crossings_events.csv` (`left`/`right` tracks, `first`/`last` time window, `removed` measurements removed before reassignment, `mode`, and `method`).
 
-**3. Interpolation Hermite.** tracking_simple.py, complete. Remplit les trous internes de 1 à 20 images par une cubique entre les deux positions encadrantes. Pentes calculées à partir des positions voisines et limitées à 2,5 µm/image. Aucun lissage des mesures existantes. Rejet des points hors volume.
+**3. Hermite interpolation.** `tracking_simple.py` (`complete`) fills internal gaps of 1 to 20 frames with a cubic curve between bounding positions. Slopes come from neighboring positions and are limited to 2.5 µm/frame. Existing measurements are not smoothed. Points outside the volume are rejected.
 
-Sorties : hermite.csv et hermite_events.csv (les nouvelles positions interpolées, avec coordonnées, frame, trajectory, det_id, source et estimated). Les identifiants négatifs des estimations sont renumérotés pour rester uniques.
+Outputs: `hermite.csv` and `hermite_events.csv` (new interpolated positions with coordinates, `frame`, `trajectory`, `det_id`, `source`, and `estimated`). Negative estimate IDs are renumbered to remain unique.
 
-**4. Récupération terminale.** tracking_terminal_gaps.py, extend ; tracking_last_gaps.py, pool. Deux prédictions linéaires sur 5 et 8 mesures. Recherche jusqu'à 8 images au début et à la fin, sans sortir du film ou du volume. Les modèles doivent être compatibles ; un candidat mesuré doit se trouver à <= 1,25 µm de la prédiction, avec concordance de deux critères ou proximité <= 0,65 µm. Au plus deux estimations consécutives peuvent être acceptées à l'intérieur du volume sous des conditions plus strictes.
+**4. Terminal recovery.** `tracking_terminal_gaps.py` (`extend`) and `tracking_last_gaps.py` (`pool`) make two linear predictions from 5 and 8 measurements. They search up to 8 frames at the beginning and end, within the film and volume. Models must agree; a measured candidate must be within <= 1.25 µm of the prediction, with support from two criteria or distance <= 0.65 µm. At most two consecutive estimates may be accepted inside the volume, under stricter conditions.
 
-Sorties : terminal.csv et terminal_events.csv (trajectory, frame, source, model_spread : divergence des deux modèles en µm, fit_rms : résidu de régression en µm).
+Outputs: `terminal.csv` and `terminal_events.csv` (`trajectory`, `frame`, `source`, `model_spread` between the predictions in µm, and regression residual `fit_rms` in µm).
 
-Le pool multicritère regroupe les détections par image à 0,85 µm ; il conserve une position réelle et la liste des critères qui la soutiennent. C'est un dictionnaire interne en mémoire, non un CSV supplémentaire.
+The multi-criterion pool groups detections by frame within 0.85 µm and retains one measured position plus the criteria supporting it. It is an in-memory dictionary, not an additional CSV.
 
-## 10. Corrections multicritères (5 à 9)
+## 10. Multi-criterion corrections (5-9)
 
-Ces opérations utilisent les sept dictionnaires de Locate. Les deux refocalisations relisent les BMP avec les réglages optiques du calcul initial.
+These operations use all seven Locate dictionaries. The two refocusing operations reread the BMPs using the optical settings from the initial calculation.
 
-**5. Branche parasite persistante.** tracking_branch_repair.py, dictionary puis repair (mode reverse). Dictionnaire interne d'accord arithmétique/TENEGRAD à 0,85 µm, qualité Q = racine du produit des nombres de voxels. Recherche d'une branche alternative isolée, Q >= 350 et Q >= 4 max(Q_actuel,50), sur au moins trois positions suspectes. Sélection rétrograde selon mouvement et qualité. Remplacement de positions XYZ seulement si au moins trois changements sont retenus.
+**5. Persistent spurious branch.** `tracking_branch_repair.py` (`dictionary`, then `repair`, reverse mode) builds an in-memory arithmetic/TENEGRAD agreement dictionary within 0.85 µm. Quality Q is the square root of the product of voxel counts. It searches for an isolated alternative branch with Q >= 350 and Q >= 4 max(Q_current,50), across at least three suspicious positions. It selects a branch in reverse order based on motion and quality. XYZ positions are replaced only if at least three changes are selected.
 
-Sorties : reverse.csv et reverse_events.csv (trajectory, frame, quality_before, quality_after, distance de correction en µm).
+Outputs: `reverse.csv` and `reverse_events.csv` (`trajectory`, `frame`, `quality_before`, `quality_after`, and correction distance in µm).
 
-**6. Refocalisation à faible Z.** refocus_low_common.py puis tracking_refocus_apply.py, repair. Examine les points z < 9 µm et certains prolongements z <= 12 µm. Repropagation du champ entier, extraction de ROI, plans 0 à 15 µm (limitée au volume), pas de 0,1 µm, fenêtres 5 et 9 pixels. Le maximum arithmétique à fenêtre 5 doit concorder en Z à 1,3 µm avec TENEGRAD, variance et Laplacien. Une mesure existante est corrigée en Z si l'écart vaut 0,8 à 5 µm ; XY est conservé. Un point manquant peut être ajouté.
+**6. Low-Z refocusing.** `refocus_low_common.py` and `tracking_refocus_apply.py` examine points at z < 9 µm and some predicted extensions at z <= 12 µm, subject to valid velocity. The full field is propagated over 0-15 µm, limited to the volume, at 0.1 µm spacing; local regions use 5- and 9-pixel windows. The arithmetic maximum with a 5-pixel window must agree in Z within 1.3 µm with TENEGRAD, variance, and Laplacian. An existing measurement is corrected in Z if the discrepancy is 0.8-5 µm; XY is kept. A missing point may be added.
 
-Sorties : low_refocus.csv, low_refocus_events.csv (trajectory, frame, action add/replace, prior_z, new_z) ; low_refocus/targets.csv, profiles.csv et peaks.csv détaillés section 11.
+Outputs: `low_refocus.csv`, `low_refocus_events.csv` (`trajectory`, `frame`, `action` add/replace, `prior_z`, `new_z`); detailed `low_refocus/targets.csv`, `profiles.csv`, and `peaks.csv` are described in Section 11.
 
-**7. Prolongement itératif.** tracking_iterative_gaps.py, extend. Réajustement des deux modèles de mouvement après chaque position acceptée ; divergence <= 1,5 µm, candidat à <= 1,25 µm, support d'au moins deux critères. Arrêt dès qu'aucune mesure non ambiguë n'est disponible. Pas d'extrapolation ajoutée.
+**7. Iterative extension.** `tracking_iterative_gaps.py` (`extend`) refits both motion models after each accepted position. Model spread must be <= 1.5 µm, candidate distance <= 1.25 µm, and support from at least two criteria. It stops when no unambiguous measurement is available. It does not add extrapolated points.
 
-Sorties : iterative.csv et iterative_events.csv (trajectory, frame, source, support, prediction_distance, spread).
+Outputs: `iterative.csv` and `iterative_events.csv` (`trajectory`, `frame`, `source`, `support`, `prediction_distance`, `spread`).
 
-**8. Correction des points isolés.** tracking_iterative_gaps.py, repair_isolated. Sur cinq images consécutives, détecte un écart axial >= 0,6 µm avec faible écart XY (<= 0,5 µm). Recherche une autre composante, trois fois plus volumineuse, soutenue par au moins trois critères et améliorant la continuité. Les coordonnées XYZ peuvent être remplacées.
+**8. Isolated-point correction.** `tracking_iterative_gaps.py` (`repair_isolated`) finds an axial discrepancy >= 0.6 µm with small XY discrepancy (<= 0.5 µm) over five consecutive frames. It searches for another component at least three times larger, supported by at least three criteria, that improves continuity. XYZ may be replaced.
 
-Sorties : isolated.csv et isolated_events.csv (trajectory, frame, source, support, old_z, new_z, old_voxels).
+Outputs: `isolated.csv` and `isolated_events.csv` (`trajectory`, `frame`, `source`, `support`, `old_z`, `new_z`, `old_voxels`).
 
-**9. Refocalisation aux bords.** refocus_edge_common.py. Extrémités à <= 4 µm d'un bord XY ; prédiction temporelle, ROI tronquée, disque XY de 0,8 µm, balayage Z de +/-5 µm au pas 0,1 µm. Concordance spatiale de trois critères à 1 µm, incluant arithmétique ou TENEGRAD ; contraste relatif > 0,08. Au plus 8 positions par extrémité.
+**9. Edge refocusing.** `refocus_edge_common.py` searches endpoints within <= 4 µm of an XY boundary using temporal prediction, a clipped ROI, an XY disk of radius 0.8 µm, and a Z sweep of +/-5 µm at 0.1 µm steps. Three criteria must agree spatially within 1 µm, including arithmetic or TENEGRAD; relative contrast must exceed 0.08. Up to 8 positions may be added per endpoint.
 
-Sorties : edge_refocus.csv, edge_refocus_events.csv et edge_refocus/ (tracks.csv, peaks.csv, events.csv). Le fichier final tracks.csv à la racine est la dernière table validée, que la refocalisation soit active ou non.
+Outputs: `edge_refocus.csv`, `edge_refocus_events.csv`, and `edge_refocus/` (`tracks.csv`, `peaks.csv`, `events.csv`). The root `tracks.csv` is the final validated table whether refocusing is enabled or not.
 
-## 11. Dictionnaires intermédiaires et contrôle des étapes
+## 11. Intermediate dictionaries and stage monitoring
 
-Les tables de trajectoires produites par chacune des neuf opérations sont des instantanés complets (et non de simples listes de différences). Elles utilisent le format de tracks.csv : frame, trajectory, det_id, x, y, z, estimated, source, et éventuellement colonnes de provenance de fusion et d'incertitude. Les CSV *_events contiennent uniquement les événements de modification de l'étape. Un journal de raccord ou de croisement peut concerner plusieurs positions. Les journaux sont lisibles même lorsqu'ils ne contiennent aucun événement.
+Each of the nine operations writes a complete trajectory snapshot, not just a list of changes. Tables use the `tracks.csv` format: `frame`, `trajectory`, `det_id`, `x`, `y`, `z`, `estimated`, `source`, and optional fusion provenance and uncertainty columns. `*_events.csv` logs only changes made at that stage. A join or crossing event may affect multiple positions. Logs remain readable when they contain no events.
 
-| Fichier de trajectoires | État après traitement |
+| Trajectory file | State after processing |
 |---|---|
-| selected_tracking.csv | Sélection initiale, avant corrections |
-| velocity_continuity.csv | 1. Raccords selon la vitesse |
-| crossings.csv | 2. Croisements |
-| hermite.csv | 3. Trous internes |
-| terminal.csv | 4. Extrémités |
-| reverse.csv | 5. Branches parasites |
-| low_refocus.csv | 6. Refocalisation à faible Z |
-| iterative.csv | 7. Prolongement mesuré |
-| isolated.csv | 8. Points isolés |
-| edge_refocus.csv | 9. Bords |
-| tracks.csv | Copie de la dernière table |
+| `selected_tracking.csv` | Initial selection, before corrections |
+| `velocity_continuity.csv` | 1. Velocity-based joins |
+| `crossings.csv` | 2. Crossings |
+| `hermite.csv` | 3. Internal gaps |
+| `terminal.csv` | 4. Endpoints |
+| `reverse.csv` | 5. Spurious branches |
+| `low_refocus.csv` | 6. Low-Z refocusing |
+| `iterative.csv` | 7. Measured extension |
+| `isolated.csv` | 8. Isolated points |
+| `edge_refocus.csv` | 9. Edges |
+| `tracks.csv` | Copy of the final table |
 
-Une étape désactivée sauvegarde une copie inchangée de l'étape précédente et un journal d'événements vide. postprocess.csv indique l'ordre, l'option, la valeur demandée, le commutateur général, le statut (executed, disabled ou requires_focus_all), les effectifs avant/après, les estimations avant/après, le nombre d'événements et le nom du fichier. executed signifie que la correction a été appelée, pas nécessairement qu'une position a changé. stages.csv contient aussi le statut et les effectifs. run.json contient les options et les statuts effectifs.
+A disabled stage saves an unchanged copy of the preceding stage and an empty event log. `postprocess.csv` records order, option, requested value, master switch, status (`executed`, `disabled`, or `requires_focus_all`), before/after counts, estimates before/after, event count, and output filename. `executed` means the correction was called, not necessarily that any position changed. `stages.csv` also records status and counts. `run.json` records effective options and statuses.
 
-**Dictionnaires optiques complémentaires :** les fichiers low_refocus/targets.csv (frame, trajectory, XYZ prédit ou existant, existing), profiles.csv (frame, trajectory, norm, window, method, z, focus normalisé) et peaks.csv (maxima XYZ, fenêtre, critère, relative, global_max, existing, prior_x/y/z) décrivent les cibles et maxima de faible profondeur. Ils ne sont produits que si des cibles sont examinées. edge_refocus/peaks.csv contient les maxima locaux, les XYZ prédits, le contraste relatif et interior_peak ; events.csv liste les ajouts acceptés avec le support et la distance à la prédiction. edge_refocus/tracks.csv est le résultat de ce module. Les dossiers optiques ne sont pas nécessaires quand les étapes correspondantes sont désactivées.
+**Additional optical dictionaries.** `low_refocus/targets.csv` (frame, trajectory, predicted or existing XYZ, `existing`), `profiles.csv` (frame, trajectory, `norm`, `window`, `method`, z, normalized focus), and `peaks.csv` (maximum XYZ, window, criterion, `relative`, `global_max`, `existing`, prior XYZ) describe low-Z targets and maxima. They are produced only when targets are examined. `edge_refocus/peaks.csv` contains local maxima, predicted XYZ, relative contrast, and `interior_peak`; `events.csv` lists accepted additions with support and prediction distance. `edge_refocus/tracks.csv` is this module's result. Optical subdirectories are not needed when their stages are disabled.
 
-**Traçabilité :** estimated=True et det_id négatif distinguent les interpolations/extrapolations ; source identifie l'origine des mesures et corrections. Chaque table est contrôlée pour garantir un seul point par couple trajectory/frame et des det_id uniques. Les identifiants ne sont pas des identités théoriques. Les corrections sont heuristiques ; désactiver une correction peut améliorer ou dégrader un film particulier.
+**Traceability.** `estimated=True` and negative `det_id` identify interpolations/extrapolations; `source` identifies measurement and correction origins. Each table is checked for one point per (`trajectory`, `frame`) pair and unique `det_id` values. IDs are not theoretical particle identities. Corrections are heuristic; disabling one may improve or worsen a particular film.
 
-## 12. Index des modules Python du pipeline
+## 12. Python module index
 
-Le point d'entrée unique est tracking_unified.py (main). Il transmet les options optiques à reconstruct_common.py et aux modules de refocalisation, sélectionne les dictionnaires et les sens de suivi, appelle les corrections dans l'ordre des sections 9 et 10 et enregistre chaque état. Les fonctions indiquées ci-dessous sont celles effectivement utilisées dans ce pipeline.
+The single entry point is `tracking_unified.py` (`main`). It passes optical options to `reconstruct_common.py` and refocusing modules, selects dictionaries and tracking directions, runs corrections in the order described in Sections 9 and 10, and saves each state. The functions below are those used by this pipeline.
 
-| Fichier Python | Fonctions et responsabilité |
+| Python file | Functions and responsibility |
 |---|---|
-| tracking_unified.py | main, accord, score, check : orchestration, accords, score, contrôle et sauvegarde des étapes |
-| geometry.py | bmp_paths, film_info, temporal_background, clean_hologram, spectral_grid : entrées, normalisation et masque optique |
-| reconstruct_common.py | Boucle GPU de propagation ; maps, box, locate, save : focalisation, segmentation fixe et dictionnaires |
-| cuda_runtime.py | cuda_dll_context : accès aux DLL CUDA installées |
-| historical/CCL3D.py | mailles_fond_mad, calc_threshold_local, CCA_CUDA_float : seuils et centroïdes initiaux |
-| historical/focus.py | focus : contrôle des cartes par comparaison au code historique |
-| adaptive_ccl.py | adapt, split_candidates, choose : subdivision des amas et centroïdes enfants |
-| tracking_simple.py | link_trackpy, run_modes, consensus, join_fragments, filter_tracks, complete : suivi, reconnexion, interpolation |
-| focus_selection.py | select_candidates, support_score, methods : choix des critères, des sens et du meilleur score |
-| tracking_fusion.py | align, fuse, crossing_windows, resolve : fusion des suivis et croisements |
-| tracking_last_gaps.py | pool : regroupement des candidats optiques par image |
-| tracking_velocity.py | repair_velocity, fit, join : continuité du vecteur vitesse |
-| tracking_terminal_gaps.py | predict, extend : prédictions et récupération terminale |
-| tracking_branch_repair.py | dictionary, repair : correction rétrograde des branches |
-| refocus_low_common.py | Script GPU : cibles, profils et maxima à faible Z |
-| tracking_refocus_apply.py | repair : validation et application des maxima à faible Z |
-| tracking_iterative_gaps.py | extend, repair_isolated : prolongement et points isolés |
-| refocus_edge_common.py | Script GPU : récupération optique près des bords |
+| `tracking_unified.py` | `main`, `accord`, `score`, `check`: orchestration, agreements, scoring, validation, and stage saving |
+| `geometry.py` | `bmp_paths`, `film_info`, `temporal_background`, `clean_hologram`, `spectral_grid`: inputs, normalization, optical mask |
+| `reconstruct_common.py` | GPU propagation loop; `maps`, `box`, `locate`, `save`: focusing, fixed segmentation, dictionaries |
+| `cuda_runtime.py` | `cuda_dll_context`: access to installed CUDA DLLs |
+| `historical/CCL3D.py` | `mailles_fond_mad`, `calc_threshold_local`, `CCA_CUDA_float`: thresholds and initial centroids |
+| `historical/focus.py` | `focus`: map validation against historical code |
+| `adaptive_ccl.py` | `adapt`, `split_candidates`, `choose`: component subdivision and child centroids |
+| `tracking_simple.py` | `link_trackpy`, `run_modes`, `consensus`, `join_fragments`, `filter_tracks`, `complete`: tracking, reconnection, interpolation |
+| `focus_selection.py` | `select_candidates`, `support_score`, `methods`: criterion and direction selection, scoring |
+| `tracking_fusion.py` | `align`, `fuse`, `crossing_windows`, `resolve`: track fusion and crossings |
+| `tracking_last_gaps.py` | `pool`: group optical candidates by frame |
+| `tracking_velocity.py` | `repair_velocity`, `fit`, `join`: velocity-vector continuity |
+| `tracking_terminal_gaps.py` | `predict`, `extend`: predictions and endpoint recovery |
+| `tracking_branch_repair.py` | `dictionary`, `repair`: reverse branch correction |
+| `refocus_low_common.py` | GPU script: low-Z targets, profiles, and maxima |
+| `tracking_refocus_apply.py` | `repair`: validate and apply low-Z maxima |
+| `tracking_iterative_gaps.py` | `extend`, `repair_isolated`: extension and isolated-point correction |
+| `refocus_edge_common.py` | GPU script: optical recovery near boundaries |
 
-La propagation historique n'est pas appelée pour le calcul principal : les FFT sont exécutées directement dans reconstruct_common.py et les deux scripts de refocalisation. historical/focus.py est utilisé comme référence de contrôle numérique lors du calcul du premier plan de la première image. Les fichiers de la section 11 sont écrits et contrôlés par tracking_unified.py, à partir des résultats de ces modules.
+Historical propagation is not used for the main calculation: FFTs run directly in `reconstruct_common.py` and the two refocusing scripts. `historical/focus.py` is used as a numerical reference for the first plane of the first frame. `tracking_unified.py` writes and checks the files in Section 11 based on these module results.
 
-## 13. Fichiers de résultats : film_0
+## 13. Results files: `film_0`
 
-**13.1. Configuration validée et fichier final**
+### 13.1. Validated configuration and final file
 
-Mise à jour du 9 décembre 2026, calcul terminé à 21 h 36. Les réglages de cette annexe remplacent les anciens défauts indiqués dans les sections précédentes. Aucun code ni résultat n'a été modifié pour cette mise à jour documentaire.
+Updated December 9, 2026; run completed at 21:36. This appendix's settings supersede earlier defaults in the preceding sections. No code or results were changed for this documentation update.
 
+```powershell
 python -u tracking_unified.py --dataset data/film_0 --out results/film_0
+```
 
-| Option | Valeur par défaut / rôle |
+| Option | Default / role |
 |---|---|
-| --selection | legacy (défaut) : arithmétique contre fusion arithmétique/TENEGRAD ; souvent le meilleur dans les cas testés. all : sélection exhaustive. |
-| --tracking | both : consensus direct/inverse. Autres : forward, backward, all. |
-| --focus | all : sept dictionnaires ; sinon un critère individuel. |
-| --na / --mad | 1,33 (ondes propagatives) / 25, avec MAD adaptatif. |
-| --workers | 0 : automatique (8 cœurs physiques ici). 1 : séquentiel ; N : au plus N processus. Deux jobs indépendants en legacy. |
-| --predictor / --postprocess | 0 / 1 : prédicteur désactivé, neuf corrections actives. |
+| `--selection` | `legacy` (default): arithmetic versus arithmetic/TENEGRAD fusion; often best in tested cases. `all`: exhaustive selection. |
+| `--tracking` | `both`: forward/backward consensus. Other choices: `forward`, `backward`, `all`. |
+| `--focus` | `all`: seven dictionaries; otherwise one criterion. |
+| `--na` / `--mad` | 1.33 (propagating waves) / 25 with adaptive MAD. |
+| `--workers` | 0: automatic (8 physical cores here); 1: sequential; N: up to N processes. Two independent jobs in legacy mode. |
+| `--predictor` / `--postprocess` | 0 / 1: predictor off; all nine corrections on. |
 
-**Fichier final : results/film_0/tracks.csv**
+**Final file: `results/film_0/tracks.csv`**
 
-100 hologrammes, 100 trajectoires, 10 000 positions (9 935 mesurées, 65 interpolées). 13 corrections de points isolés. Le résultat historique est reproduit : mêmes identifiants, mêmes sources, écart maximal XYZ de 0,215 nm. Durée totale 418,25 s ; sélection 10,15 s.
+100 holograms, 100 trajectories, 10,000 positions (9,935 measured and 65 interpolated). Thirteen isolated-point corrections. The historical result is reproduced: same IDs and sources, maximum difference 0.215 nm. Total runtime 418.25 s; selection took 10.15 s.
 
-Ligne par position ; tri trajectory puis frame. Les coordonnées sont en µm. Les identifiants ne sont pas ceux de la vérité terrain. Le résultat final est à la racine du dossier --out, non dans edge_refocus/.
+Rows are ordered by trajectory, then frame. Coordinates are in µm. IDs are not ground-truth IDs. The final result is at the root of `--out`, not under `edge_refocus/`.
 
-### 13.2. Champs des trajectoires
+### 13.2. Trajectory fields
 
-| Champ | Signification |
+| Field | Meaning |
 |---|---|
-| frame | Numéro de l'hologramme : 0 à 99 pour film_0. |
-| det_id | Identifiant unique de position. Négatif pour estimation temporelle ; non négatif pour mesure optique. |
-| x, y, z | Coordonnées physiques dans le volume reconstruit, en µm. |
-| trajectory | Identifiant de la trajectoire ; une seule position par couple (trajectory, frame). |
-| source | Provenance : primary (arithmétique), accord, arith_recovered, primary_<critère>, interpolated_hermite, end_measured_..., end_extrapolated, isolated_..., etc. |
-| estimated | True si estimée temporellement ; False si issue d'une mesure optique, éventuellement corrigée. |
-| sigma_x, sigma_y, sigma_z | Incertitudes éventuelles en µm. Vides dans film_0 ; aucune incertitude calculée par Hermite. |
-| arith_id, accord_id | Colonnes facultatives de provenance : identifiant donneur et identifiant d'accord dans les fusions ; -1 ou vide si non applicable. Absentes du fichier final film_0. |
+| `frame` | Hologram index: 0 to 99 for `film_0` |
+| `det_id` | Unique position ID; negative for temporal estimates, non-negative for optical measurements |
+| `x`, `y`, `z` | Physical coordinates in the reconstructed volume, µm |
+| `trajectory` | Track ID; one position per (`trajectory`, `frame`) pair |
+| `source` | Provenance, e.g. `primary` (arithmetic), `accord`, `arith_recovered`, `primary_<criterion>`, `interpolated_hermite`, `end_measured_...`, `end_extrapolated`, `isolated_...` |
+| `estimated` | True for temporal estimates; False for optically measured positions, possibly corrected |
+| `sigma_x`, `sigma_y`, `sigma_z` | Optional uncertainties in µm. Empty in `film_0`; Hermite computes none. |
+| `arith_id`, `accord_id` | Optional fusion provenance: donor and agreement IDs; -1 or empty when not applicable. Absent from final `film_0` file. |
 
-**Provenance des 10 000 positions du fichier final**
+**Provenance of the 10,000 final positions**
 
-| Valeur source | Nombre de positions |
+| Source | Positions |
+|---|---:|
+| `primary` | 9,922 |
+| `interpolated_hermite` | 65 |
+| `isolated_SUM_OF_INTENSITY` | 11 |
+| `isolated_MEAN_GEO_ALL` | 1 |
+| `isolated_SUM_OF_VARIANCE` | 1 |
+
+To extract a trajectory, select its `trajectory` ID and sort by `frame`. Do not treat the 65 interpolated positions as independent measurements.
+
+### 13.3. The seven Locate dictionaries
+
+`reconstruct_common.py` (`maps`, `locate`, `save`) and `adaptive_ccl.py` (`adapt`) create one file per criterion in both `loc_film_bruit_fond_plat_mean` (fixed) and `loc_film_bruit_fond_plat_mean_adaptive_balanced` (adaptive). Counts below are aggregated for `film_0`.
+
+| CSV | Criterion; fixed / adaptive counts |
 |---|---|
-| primary | 9 922 |
-| interpolated_hermite | 65 |
-| isolated_SUM_OF_INTENSITY | 11 |
-| isolated_MEAN_GEO_ALL | 1 |
-| isolated_SUM_OF_VARIANCE | 1 |
+| `SUM_OF_VARIANCE.csv` | Local amplitude variance: 10,367 / 10,415 |
+| `TENEGRAD.csv` | Sobel gradient magnitude: 9,374 / 9,382 |
+| `SUM_OF_GRADIENT.csv` | Squared Sobel gradient: 10,259 / 10,313 |
+| `SUM_OF_LAPLACIAN.csv` | Squared Laplacian: 10,517 / 10,554 |
+| `SUM_OF_INTENSITY.csv` | Intensity (squared amplitude): 9,873 / 9,963 |
+| `MEAN_ARITH_ALL.csv` | Arithmetic mean of five maps: 9,935 / 9,949 |
+| `MEAN_GEO_ALL.csv` | Geometric mean of five maps: 10,037 / 10,077 |
 
-Pour extraire une trajectoire, sélectionner son identifiant trajectory et trier par frame. Ne pas traiter les 65 interpolations comme de nouvelles mesures indépendantes.
+All seven maps share one GPU propagation; the window is 9×9. Detections are connected-component centroids above the local threshold.
 
-### 13.3. Les sept dictionnaires Locate
-
-reconstruct_common.py (maps, locate, save), adaptive_ccl.py (adapt). Un fichier par critère, dans chacun des deux dossiers loc_film_bruit_fond_plat_mean (fixe) et loc_film_bruit_fond_plat_mean_adaptive_balanced (adaptatif). Le tableau donne les effectifs agrégés observés pour film_0.
-
-| Nom du CSV | Critère et effectifs fixe / adaptatif |
+| Fields | Contents |
 |---|---|
-| SUM_OF_VARIANCE.csv | Variance locale de l'amplitude : 10 367 / 10 415. |
-| TENEGRAD.csv | Amplitude du gradient de Sobel : 9 374 / 9 382. |
-| SUM_OF_GRADIENT.csv | Carré du gradient de Sobel : 10 259 / 10 313. |
-| SUM_OF_LAPLACIAN.csv | Carré du Laplacien : 10 517 / 10 554. |
-| SUM_OF_INTENSITY.csv | Intensité (amplitude au carré) : 9 873 / 9 963. |
-| MEAN_ARITH_ALL.csv | Moyenne arithmétique des cinq cartes : 9 935 / 9 949. |
-| MEAN_GEO_ALL.csv | Moyenne géométrique des cinq cartes : 10 037 / 10 077. |
+| `frame`, `particle` | Frame index and local detection ID (not a trajectory ID) |
+| `x`, `y`, `z` | Criterion-weighted centroid, µm |
+| `voxels` | Component voxel count |
+| `MAD`, `parent` | Adaptive mode only: K multiplier and initial component ID |
 
-Les sept cartes sont issues d'une propagation GPU commune ; fenêtre 9 x 9. Les détections sont les centroïdes des composantes connexes au-dessus du seuil local.
+### 13.4. Use and per-frame files
 
-**Champs communs et spécifiques**
-
-| Champ | Contenu |
+| Adaptive dictionary | Use in the legacy pipeline |
 |---|---|
-| frame, particle | Indice d'image et identifiant local de détection (pas une trajectoire). |
-| x, y, z | Centroïde pondéré par le critère, en µm. |
-| voxels | Nombre de voxels de la composante. |
-| MAD, parent | Adaptatif uniquement : multiplicateur K utilisé et identifiant de la composante initiale. |
+| `MEAN_ARITH_ALL` | Initial tracking, TENEGRAD agreement, fusion donor, branches, terminal recovery, and isolated points |
+| `TENEGRAD` | Initial agreement, branches, and terminal recovery |
+| `MEAN_GEO_ALL` | Terminal recovery, iterative extension, and isolated-point correction |
+| `SUM_OF_GRADIENT` | Terminal recovery, iterative extension, and isolated-point correction |
+| `SUM_OF_VARIANCE` | Terminal recovery, iterative extension, and isolated-point correction |
+| `SUM_OF_INTENSITY` | Terminal recovery, iterative extension, and isolated-point correction |
+| `SUM_OF_LAPLACIAN` | Terminal recovery and iterative extension |
 
-### 13.4. Utilisation et fichiers par image
+Fixed dictionaries are for diagnostics; only adaptive dictionaries feed tracking by default. `--no-adaptive-mad` selects the fixed set. With all corrections enabled, all seven criteria are useful. In legacy mode, if corrections that use them are disabled, only required criteria are produced; base maps needed for the arithmetic mean are still computed.
 
-| Dictionnaire adaptatif | Utilisation dans le pipeline legacy |
+| File under `by_frame/` | Description |
 |---|---|
-| MEAN_ARITH_ALL | Suivi initial, accord TENEGRAD, donneur de fusion, branches, récupération terminale et points isolés. |
-| TENEGRAD | Accord initial, branches et récupération terminale. |
-| MEAN_GEO_ALL | Récupération terminale, prolongement itératif et correction des points isolés. |
-| SUM_OF_GRADIENT | Récupération terminale, prolongement itératif et correction des points isolés. |
-| SUM_OF_VARIANCE | Récupération terminale, prolongement itératif et correction des points isolés. |
-| SUM_OF_INTENSITY | Récupération terminale, prolongement itératif et correction des points isolés. |
-| SUM_OF_LAPLACIAN | Récupération terminale et prolongement itératif. |
+| `000_<criterion>.csv` to `099_<criterion>.csv` | Per-frame detections with the same fields as the aggregate CSV; 700 files per directory |
+| `000_<criterion>_splits.csv` to `099_<criterion>_splits.csv` | 700 adaptive logs; `config` profile, `parent` component, `level` MAD threshold, `nchildren` cores, initial `parent_x/y/z`, and `parent_voxels` |
+| `000.done` to `099.done` | Per-frame completion markers used for resuming |
+| `protocol.json` at Locate root | Criteria, geometry, normalization, filters, NA, MAD profile/threshold, and BMP fingerprints |
 
-Les dictionnaires fixes servent au diagnostic ; seuls les adaptatifs alimentent le tracking par défaut. --no-adaptive-mad sélectionne les dictionnaires fixes. Avec toutes les corrections actives, les sept critères sont utiles. En legacy, si les corrections qui les utilisent sont désactivées, seuls les critères nécessaires sont produits ; les cartes de base nécessaires à la moyenne arithmétique restent calculées.
+Locate total: 2,114 CSVs (707 fixed and 1,407 adaptive). `.done` files and JSON are not included in this count.
 
-| Fichier sous by_frame/ | Description |
+### 13.5. Tracking and fusion dictionaries
+
+Tracking tables use the fields in Section 13.2. Legacy mode ranks two candidates (`arith`, `fusion`); the agreement track is an intermediate. These files are present in `film_0`.
+
+| CSV | Contents / `film_0` count |
 |---|---|
-| 000_<critère>.csv à 099_<critère>.csv | Détections par image ; mêmes champs que le CSV agrégé. 700 fichiers par dossier. |
-| 000_<critère>_splits.csv à 099_<critère>_splits.csv | 700 journaux adaptatifs. config = profil, parent = composante, level = seuil MAD, nchildren = noyaux, parent_x/y/z = centroïde initial, parent_voxels = taille initiale. |
-| 000.done à 099.done | Marqueurs de fin par image ; permettent la reprise. |
-| protocol.json (racine Locate) | Critères, géométrie, normalisation, filtres, NA, profil/seuil MAD, empreintes BMP. |
+| `accord.csv` | 9,379 detections (`frame`, `particle`, `x`, `y`, `z`): midpoints of TENEGRAD/arithmetic pairs within XYZ distance <= 1.5 µm |
+| `arith_bidirectional.csv` | 9,935 positions, 101 tracks; arithmetic TrackPy consensus followed by reconnection |
+| `accord_bidirectional.csv` | 9,246 positions, 105 tracks; TrackPy consensus on the agreement dictionary |
+| `fusion_candidate.csv` | 9,735 positions, 105 tracks; arithmetic/agreement fusion with `arith_id` and `accord_id` |
+| `fusion_mapping.csv` | 100 rows; `arith`, `accord` track IDs, votes, total, purity, and accepted decision |
+| `fusion_candidate_events.csv` | 489 recovery events in the fusion candidate, not the selected result; `action`, `trajectory`, `frame` |
+| `selection.csv` | Two candidates: arith (9,879) and fusion (9,503.5); arith is selected |
+| `selected_tracking.csv` | Copy of the selected 9,935 arithmetic positions before corrections |
+| `selected_bidirectional.csv` | Copy of selected tracking only when selected direction is `both` |
 
-Total Locate : 2 114 CSV (707 fixes et 1 407 adaptatifs). Les fichiers .done et JSON ne sont pas inclus dans ce total.
+With `--tracking all`, tracking files have `_forward`, `_backward`, and `_bidirectional` suffixes; `fusion_candidate.csv`, `fusion_mapping.csv`, and `fusion_candidate_events.csv` without a suffix are for `both`. With `--selection all`, up to 49 candidates are evaluated per direction, or 147 with `--tracking all`. Other candidates remain in memory; their scores are in `selection.csv`. `selected_fusion_mapping.csv` and `selected_fusion_events.csv` exist only if a fusion is selected.
 
-### 13.5. Dictionnaires de tracking et fusion
+### 13.6. Stage snapshots and logs
 
-Les tables de suivi utilisent les champs décrits en 13.2. Mode legacy : deux candidats classés (arith, fusion) ; le suivi d'accord est un intermédiaire. Les fichiers ci-dessous sont présents dans film_0.
+`tracking_unified.py` writes every complete stage and its corresponding log. A log is empty when no correction is accepted. Counts below are positions / events.
 
-| CSV | Contenu / effectif film_0 |
+| Stage CSV (and `*_events.csv` log) | Processing and `film_0` counts |
 |---|---|
-| accord.csv | 9 379 détections : frame, particle, x, y, z. Milieux des paires TENEGRAD/arithmétique à distance XYZ <= 1,5 µm. |
-| arith_bidirectional.csv | 9 935 positions, 101 trajectoires ; consensus TrackPy arithmétique puis reconnexion. |
-| accord_bidirectional.csv | 9 246 positions, 105 trajectoires ; consensus TrackPy du dictionnaire d'accord. |
-| fusion_candidate.csv | 9 735 positions, 105 trajectoires ; fusion arithmétique/accord. Colonnes arith_id et accord_id. |
-| fusion_mapping.csv | 100 lignes. arith, accord : identifiants de pistes ; votes, total, purity : appariement spatial ; accepted : décision. |
-| fusion_candidate_events.csv | 489 événements de récupération dans la fusion candidate, non dans le résultat retenu. action, trajectory, frame. |
-| selection.csv | 2 candidats : arith (9 879) et fusion (9 503,5). Le premier est retenu. |
-| selected_tracking.csv | Copie des 9 935 positions arithmétiques sélectionnées avant corrections. |
-| selected_bidirectional.csv | Copie du suivi retenu uniquement lorsque le sens sélectionné est both. |
+| `velocity_continuity.csv` | `tracking_velocity.py`: velocity-based join exchange; 9,935 / 1 |
+| `crossings.csv` | `tracking_fusion.py`: crossing correction; 9,935 / 0 |
+| `hermite.csv` | `tracking_simple.py`: internal interpolation; 10,000 / 65 |
+| `terminal.csv` | `tracking_terminal_gaps.py`: endpoint recovery; 10,000 / 0 |
+| `reverse.csv` | `tracking_branch_repair.py`: reverse correction; 10,000 / 0 |
+| `low_refocus.csv` | `refocus_low_common.py` and `tracking_refocus_apply.py`: low Z; 10,000 / 0 |
+| `iterative.csv` | `tracking_iterative_gaps.py`: iterative extension; 10,000 / 0 |
+| `isolated.csv` | `tracking_iterative_gaps.py`: isolated-point correction; 10,000 / 13 |
+| `edge_refocus.csv` | `refocus_edge_common.py`: edge refocusing; 10,000 / 0 |
+| `tracks.csv` | Validated final state; 10,000 positions |
 
-En --tracking all, suffixes _forward, _backward et _bidirectional pour les suivis ; fusion_candidate.csv, fusion_mapping.csv et fusion_candidate_events.csv sans suffixe pour both. En --selection all, jusqu'à 49 candidats par sens, soit 147 pour --tracking all. Les autres candidats restent en mémoire, avec scores dans selection.csv. selected_fusion_mapping.csv et selected_fusion_events.csv seulement si une fusion est retenue.
+Correction-log fields include: `velocity_continuity_events.csv` / `velocity_candidates.csv` (a,b,c tracks, join frames, old/new costs and angles, gain, prediction residuals, eligibility); `crossings_events.csv` (action, left/right, time window, removed points, mode, method); and `hermite_events.csv` (trajectory, frame, det_id, XYZ, source, estimated).
 
-### 13.6. États successifs et journaux
+Other logs: `terminal_events.csv` (trajectory, frame, source, model spread, fit RMS); `reverse_events.csv` (quality before/after, distance); `low_refocus_events.csv` (action and prior/new Z); `iterative_events.csv` (source, support, prediction distance, spread); `isolated_events.csv` (source, support, old/new Z and voxel count); `edge_refocus_events.csv` (method, support, prediction distance).
 
-tracking_unified.py écrit chaque état complet et le journal correspondant. Le journal est vide si aucune correction n'est retenue. Les effectifs observés sont indiqués en fin de ligne : positions / événements.
+Control files: `frames.csv` identifies the 100 BMPs by frame, filename, and SHA-256. `selection.csv` records candidates, criteria, directions, status, score, measurement/track counts, internal and boundary endpoints, holes, support penalty, and selection. In `all` mode it also has support0/1/2/3plus. `stages.csv` records status, score, counts, positions, estimates, and events. `postprocess.csv` records order, option, requested/master values, status, before/after counts, events, and output. `endpoints.csv` diagnoses endpoints with edge distance and classification.
 
-| État CSV (et journal *_events.csv) | Traitement et effectifs |
+Internal dictionaries are not exported: `tracking_last_gaps.pool` groups the seven criteria by frame (position p, point list pts, criteria m, support, primary). `tracking_branch_repair.dictionary` builds arithmetic/TENEGRAD agreement within 0.85 µm, with quality equal to the square root of the voxel-count product. Temporary tracking tables also remain in memory.
+
+### 13.7. Refocusing and verified inventory
+
+| File under `results/film_0/` | Fields / contents |
 |---|---|
-| velocity_continuity.csv | tracking_velocity.py : échange de raccords selon vitesse. 9 935 / 1. |
-| crossings.csv | tracking_fusion.py : correction de croisements. 9 935 / 0. |
-| hermite.csv | tracking_simple.py : interpolation interne. 10 000 / 65. |
-| terminal.csv | tracking_terminal_gaps.py : récupération d'extrémités. 10 000 / 0. |
-| reverse.csv | tracking_branch_repair.py : correction rétrograde. 10 000 / 0. |
-| low_refocus.csv | refocus_low_common.py et tracking_refocus_apply.py : faible Z. 10 000 / 0. |
-| iterative.csv | tracking_iterative_gaps.py : prolongement itératif. 10 000 / 0. |
-| isolated.csv | tracking_iterative_gaps.py : correction de points isolés. 10 000 / 13. |
-| edge_refocus.csv | refocus_edge_common.py : refocalisation aux bords. 10 000 / 0. |
-| tracks.csv | État final contrôlé. 10 000 positions. |
+| `low_refocus/targets.csv` | `trajectory`, `frame`, XYZ, `existing`: existing or predicted target |
+| `low_refocus/profiles.csv` | `trajectory`, `frame`, `norm`, `window`, `method`, `z`, `focus`: normalized depth profile |
+| `low_refocus/peaks.csv` | Candidate peaks with normalized mode, window, criterion, XYZ, relative value, global maximum, existing, prior XYZ |
+| `edge_refocus/peaks.csv` | Local peaks, window, criterion, XYZ, relative contrast, predicted XYZ, `interior_peak` |
+| `edge_refocus/events.csv` | Accepted additions with support and prediction distance |
+| `edge_refocus/tracks.csv` | Final snapshot from the edge module |
+| `run.json` | Effective options, selection, workers, timings, Python-module fingerprints, statuses |
+| `localisation_protocol.json` | Copy of the Locate protocol used for tracking |
+| `pipeline.log` | Command, options, per-frame progress, candidates, stages, errors, start/end time, exit code |
 
-**Champs des journaux de corrections (I)**
+Verified inventory for the latest `film_0`: 2,150 CSVs (2,114 in Locate, 33 at the root, and 3 under `edge_refocus`). No CSVs under `low_refocus` (no targets). `edge_refocus/peaks.csv` and `events.csv` are empty and have no header; root correction logs have headers. The calculation completed normally (`exit_code=0`). Backups `film_0_backup_20261209_210141` (initial calculation) and `film_0_backup_20261209_212843` (exhaustive selection, NA=0.8) are separate from the current result.
 
-| Journal | Champs et signification |
+## 14. Subdirectory dictionaries
+
+Detailed inventory of the default `film_0` run completed December 9, 2026 at 21:36. Paths below are relative to `results/film_0/`. Conditional schemas come from the Python scripts; counts were read from the generated CSV files.
+
+### 14.1. `edge_refocus/` - edge refocusing
+
+Module: `refocus_edge_common.py`, called after `isolated.csv`. It searches for missing terminal positions when an endpoint is within 4 µm of an XY edge. It uses velocity predictions from 5 and 8 measurements, a clipped ROI, an XY disk of radius 0.8 µm, and a Z sweep of +/-5 µm in 0.1 µm steps, limited to the volume.
+
+| File | Role and `film_0` contents |
 |---|---|
-| velocity_continuity_events.csv ; velocity_candidates.csv | a,b,c = pistes ; left_frame,right_frame = coupure ; old_cost,old_angle ; new_cost1/2,new_angle1/2 ; gain ; old_forward/backward et new_forward/backward1/2 = résidus de prédiction ; eligible = admissibilité. |
-| crossings_events.csv | action, left, right, first, last, removed, mode, method : pistes, fenêtre temporelle, points retirés et décision. |
-| hermite_events.csv | trajectory, frame, det_id, x, y, z, source, estimated : positions ajoutées. |
+| `tracks.csv` | Complete tracks after this refocusing: 10,000 rows, 100 tracks. No additions accepted. |
+| `peaks.csv` | Candidate optical maxima before selection; one row per window and criterion per search. Empty in `film_0` (no searches logged). |
+| `events.csv` | Terminal positions actually added. Empty in `film_0` (no additions). |
 
-### 13.7. Journaux, contrôles et dictionnaires internes
+`tracks.csv` fields: `frame`, `trajectory` (zero-based frame and track ID); `det_id` (unique position ID, negative for estimates); `x`, `y`, `z` (volume coordinates in µm); `source`, `estimated` (origin and estimate flag; optical additions use `edge_refocus_<criterion>` and `estimated=False`); optional `sigma_x/y/z` uncertainties (empty in `film_0`); optional `arith_id`, `accord_id` fusion provenance (-1 for new optical additions, if present).
 
-| Journal | Champs et signification |
+The pipeline rereads and validates `edge_refocus/tracks.csv`, then writes root `edge_refocus.csv` and `tracks.csv`. The final reference file remains `results/film_0/tracks.csv`.
+
+**`peaks.csv`: one row per explored maximum.** Fields: `trajectory`, `frame` (track/frame searched); `window` (5 or 9 pixels); `method` (`arith`, `ten`, `variance`, `gradient`, `lap`, or `intensity`); `x`, `y`, `z` (criterion maximum in µm); `relative_contrast` = (Z-profile maximum - profile median) / maximum, with a numerical denominator floor; `pred_x/y/z` (predicted XYZ in µm); `interior_peak` (True when not at the first or last Z plane searched).
+
+**`events.csv`: accepted additions only.** Fields: `trajectory`, `frame`, `method` (selected criterion among agreeing peaks), `support` (number of distinct criteria agreeing within 1 µm), and `prediction_distance` (XYZ distance to prediction in µm).
+
+Selection uses window 5, an interior maximum, contrast > 0.08, and at least three agreeing criteria including arithmetic or TENEGRAD. A point must be within 2.8 µm of the prediction and previous point, and at least 2 µm from existing positions. At most 8 additions per endpoint. Not every peak is accepted. With no candidates, `peaks.csv` and `events.csv` may be empty without headers, as in `film_0`; the root `edge_refocus_events.csv` keeps a stable header.
+
+### 14.2. Locate - fixed-MAD dictionaries
+
+Directory: `loc_film_bruit_fond_plat_mean/`. Module: `reconstruct_common.py` maps and historical thresholding/CCL. `mean` means division by the temporal mean of the holograms, not the arithmetic-mean criterion.
+
+K=25 for all components. Local median b and robust scale 1.4826 × MAD are computed; threshold b + K × robust scale is interpolated through the volume. Components use 26-connectivity and map-weighted centroids. These tables are not adaptively subdivided.
+
+| Aggregate CSV (100 frames) | Criterion and row count |
 |---|---|
-| terminal_events.csv | trajectory, frame, source, model_spread, fit_rms : divergence des deux prédictions et résidu. |
-| reverse_events.csv | trajectory, frame, quality_before, quality_after, distance : qualité optique et déplacement. |
-| low_refocus_events.csv | trajectory, frame, action, prior_z, new_z : ajout ou remplacement. |
-| iterative_events.csv | trajectory, frame, source, support, prediction_distance, spread. |
-| isolated_events.csv | trajectory, frame, source, support, old_z, new_z, old_voxels. |
-| edge_refocus_events.csv | trajectory, frame, method, support, prediction_distance. |
+| `SUM_OF_VARIANCE.csv` | Local amplitude variance: 10,367 detections |
+| `TENEGRAD.csv` | Sobel gradient magnitude: 9,374 detections |
+| `SUM_OF_GRADIENT.csv` | Squared Sobel gradient: 10,259 detections |
+| `SUM_OF_LAPLACIAN.csv` | Squared Laplacian: 10,517 detections |
+| `SUM_OF_INTENSITY.csv` | Intensity (squared amplitude): 9,873 detections |
+| `MEAN_ARITH_ALL.csv` | Arithmetic mean of five maps: 9,935 detections |
+| `MEAN_GEO_ALL.csv` | Geometric mean of five maps: 10,037 detections |
 
-| Fichier de contrôle | Champs et signification |
+Columns: `frame` (hologram 0-99), `particle` (local detection number for this frame and criterion), `x/y/z` (component's weighted centroid in µm), `voxels` (component voxel count). `by_frame/000_<criterion>.csv` to `099_<criterion>.csv` have the same columns for one frame: 700 per-frame CSVs plus 7 aggregate CSVs = 707 CSVs. There are also 100 `.done` markers. `protocol.json` describes the calculation (see Section 14.4).
+
+These dictionaries are the reference for adaptive thresholding and are not used by default for tracking. `--no-adaptive-mad` uses the fixed set directly.
+
+### 14.3. Locate - adaptive-MAD dictionaries
+
+Directory: `loc_film_bruit_fond_plat_mean_adaptive_balanced/`. Modules: `reconstruct_common.py` and `adaptive_ccl.py` (`adapt`, `split_candidates`, `choose`). Starting from the same initial components, eligible clusters are examined at K=30, 35, ..., 100. The `balanced` profile requires separated, contrasted cores that persist at K+5. When a split is accepted, child centroids replace the parent centroid; otherwise the original point remains.
+
+| Aggregate CSV (100 frames) | Detections; accepted splits; added detections; maximum K |
 |---|---|
-| frames.csv | frame, filename, sha256 : identification des 100 BMP. |
-| selection.csv | candidate, kind, criteria, direction, status, score, measured, tracks, interior_ends, boundary_ends, internal_holes, support_penalty, selection_score, selected. En all : support0/1/2/3plus. |
-| stages.csv | stage, status, score, measured, tracks, interior_ends, boundary_ends, internal_holes, positions, estimated, events. |
-| postprocess.csv | order, option, requested, master, status, positions_before/after, estimated_before/after, events, output. |
-| endpoints.csv | trajectory, endpoint, frame, edge_distance, classification, x, y, z : diagnostic des extrémités. |
+| `SUM_OF_VARIANCE.csv` | 10,415; 46; +48; K=90 |
+| `TENEGRAD.csv` | 9,382; 8; +8; K=45 |
+| `SUM_OF_GRADIENT.csv` | 10,313; 54; +54; K=85 |
+| `SUM_OF_LAPLACIAN.csv` | 10,554; 37; +37; K=95 |
+| `SUM_OF_INTENSITY.csv` | 9,963; 89; +90; K=95 |
+| `MEAN_ARITH_ALL.csv` | 9,949; 14; +14; K=75 |
+| `MEAN_GEO_ALL.csv` | 10,077; 37; +40; K=90 |
 
-Dictionnaires internes non exportés : tracking_last_gaps.pool regroupe les sept critères par image (position p, liste pts, critères m, support et primary). tracking_branch_repair.dictionary construit l'accord arithmétique/TENEGRAD à 0,85 µm, avec qualité égale à la racine du produit des voxels. Les tables de suivi temporaires sont également conservées en mémoire.
+Aggregate and per-frame columns: `frame`, `particle` (frame and local detection ID); `x/y/z` (weighted centroid of unsplit parent or child core, µm); `voxels` (retained component size); `MAD` (local K multiplier, 25 if unchanged, raised K if split); `parent` (initial connected-component index for this frame and criterion; multiple children can share a parent).
 
-### 13.8. Refocalisation et inventaire vérifié
+These are the seven dictionaries actually used by the default legacy pipeline. ARITH and TENEGRAD make the two initial candidates; other criteria support later corrections. `particle` is not a track ID and must not be used to link frames.
 
-| Fichier relatif à results/film_0/ | Champs et contenu |
+### 14.4. Locate - per-frame files and protocol
+
+| Filename | Contents |
 |---|---|
-| low_refocus/targets.csv | trajectory, frame, x, y, z, existing : cible existante ou prédite. |
-| low_refocus/profiles.csv | trajectory, frame, norm, window, method, z, focus : profil normalisé en profondeur. |
-| low_refocus/peaks.csv | trajectory, frame, norm, window, method, z, x, y, relative, global_max, existing, prior_z/x/y : maxima candidats. |
-| edge_refocus/peaks.csv | trajectory, frame, window, method, x, y, z, relative_contrast, pred_x/y/z, interior_peak : maxima près des bords. |
-| edge_refocus/events.csv | trajectory, frame, method, support, prediction_distance : ajouts acceptés. |
-| edge_refocus/tracks.csv | Instantané final du module aux bords. |
-| run.json | Options effectives, sélection, workers, durées, empreintes des modules Python et statuts. |
-| localisation_protocol.json | Copie du protocole Locate utilisé pour le tracking. |
-| pipeline.log | Commande, options, progression par image, candidats, étapes, erreurs, heure de début/fin et code retour. |
+| `by_frame/000_<criterion>.csv` to `099_<criterion>.csv` | 700 adaptive CSVs with the eight fields in Section 14.3 |
+| `by_frame/000_<criterion>_splits.csv` to `099_<criterion>_splits.csv` | 700 split logs; one row per split parent, with a header even when there are no splits |
+| `by_frame/000.done` to `099.done` | 100 per-frame completion markers (not CSV) |
+| `protocol.json` | Reconstruction and provenance metadata (not CSV) |
 
-**Inventaire vérifié sur le dernier film_0**
+Adaptive `*_splits.csv` columns: `config` (profile, `balanced` by default); `parent` (initial component index for frame and criterion); `level` (K multiplier used for the split); `nchildren` (number of cores, detections gained = nchildren - 1); `parent_x/y/z` (pre-split centroid in µm); `parent_voxels` (initial component size).
 
-2 150 CSV : 2 114 dans Locate, 33 à la racine, 3 sous edge_refocus. Aucun CSV dans low_refocus (aucune cible). edge_refocus/peaks.csv et events.csv sont vides, sans en-tête ; les journaux de correction à la racine ont des en-têtes. Le calcul s'est terminé normalement (exit_code=0).
+`protocol.json` in each Locate directory records `methods` (criteria); `NX`, `NY`, `NZ`, `DX`, `DZ` (geometry); `window`; initial `MAD`; optical `high_pass`, `low_pass`, `na`, `normalization`; `nframes`, `files` (BMP count and indices, names, SHA-256); historical film name; connectivity 26; `truth_used_for_detection: false`; and threshold mode, adaptive profile, and adaptive levels.
 
-Les archives film_0_backup_20261209_210141 (calcul initial) et film_0_backup_20261209_212843 (sélection exhaustive, NA=0,8) sont distinctes du résultat actuel.
+Inventory: 1,407 adaptive CSVs (7 aggregate, 700 per-frame, 700 split logs) + 707 fixed CSVs = 2,114. Fixed and adaptive dictionaries are separate; aggregate files concatenate per-frame files and contain no tracking.
 
-## 14. Dictionnaires des sous-répertoires
+### 14.5. `low_refocus/` - targets and profiles
 
-Inventaire détaillé du calcul par défaut de film_0 terminé le 9 décembre 2026 à 21 h 36. Les chemins ci-dessous sont relatifs à results/film_0/. Les schémas conditionnels sont tirés des scripts Python ; les effectifs sont relevés dans les CSV réellement produits.
+Module: `refocus_low_common.py`, called on `reverse.csv`. It searches existing positions with Z < 9 µm and predicted endpoints with Z <= 12 µm, subject to valid velocity. The full field is propagated from 0 to 15 µm (limited by the volume) at 0.1 µm steps. A local region is centered on each target, with an XY disk of radius 0.5 µm.
 
-**14.1. edge_refocus/ — refocalisation aux bords**
+`targets.csv` lists targets before refocusing: `trajectory`, `frame`, `x/y/z` (existing or predicted position in µm), and `existing` (True for an existing point, False for a predicted endpoint).
 
-Module : refocus_edge_common.py, appelé après isolated.csv. Il recherche des positions terminales manquantes si l'extrémité est à 4 µm ou moins d'un bord XY. Il utilise les prédictions de vitesse sur 5 et 8 mesures, une ROI tronquée, un disque XY de rayon 0,8 µm et un balayage Z de ±5 µm au pas 0,1 µm, limité au volume.
+`profiles.csv` stores axial focusing profiles: `trajectory`, `frame`, `norm` (optical normalization: `mean`/division, `subtract`, or `raw`), `window` (5 or 9 pixels), `method` (`intensity`, `ten`, `arith`, `lap`, or `var`), `z` (plane depth, µm), and `focus` (maximum in the XY disk for this plane, divided by the global maximum of the same criterion and window profile).
 
-| Fichier | Rôle et contenu dans film_0 |
-|---|---|
-| tracks.csv | Table complète des trajectoires après cette refocalisation : 10 000 lignes, 100 trajectoires. Aucun ajout accepté ici. |
-| peaks.csv | Maxima optiques candidats avant décision, une ligne par fenêtre et critère pour chaque recherche. Fichier vide dans film_0 (aucune recherche enregistrée). |
-| events.csv | Liste des positions terminales effectivement ajoutées. Fichier vide dans film_0 (aucun ajout). |
+Profiles contain one row per depth, criterion, window, and target. At the nominal 151 planes, this is 1,510 rows per target (151 × 5 criteria × 2 windows). None of these files exists in the latest `film_0`: the script reported `NO_REFOCUS_TARGETS`. The directory is empty, but the stage is enabled; this is not an error.
 
-**tracks.csv : description des colonnes**
+### 14.6. `low_refocus/` - peaks and validation
 
-| Colonne | Signification |
-|---|---|
-| frame, trajectory | Image (indice à partir de 0) et identifiant de piste. |
-| det_id | Identifiant unique de position ; négatif pour estimation. |
-| x, y, z | Position XYZ en µm dans le repère du volume. |
-| source, estimated | Origine de la position et indicateur d'estimation ; un ajout optique porte edge_refocus_<critère> et estimated=False. |
-| sigma_x, sigma_y, sigma_z | Incertitudes éventuelles ; vides pour film_0. |
-| arith_id, accord_id | Provenance facultative des fusions ; -1 pour les nouveaux ajouts optiques, si présents. |
+`peaks.csv` lists candidate profile maxima: `trajectory`, `frame`, `norm`, `window`, `method`; `z`, `x`, `y` (peak depth and XY maximum in µm); `relative` (candidate peak divided by the profile global maximum); `global_max` (True for the always-included global maximum); `existing` (whether the target position existed); `prior_z`, `prior_x`, `prior_y` (initial or predicted coordinates).
 
-Le pipeline relit edge_refocus/tracks.csv, le contrôle, puis écrit edge_refocus.csv et tracks.csv à la racine. Le fichier final de référence reste results/film_0/tracks.csv.
+Secondary peaks use a minimum prominence of 1.5% of the profile global maximum. The global maximum is included even at the profile edge.
 
-### 14.1. edge_refocus/ — maxima et événements
+Validation: `tracking_refocus_apply.py` uses global maxima with window 5 and requires arithmetic, TENEGRAD, variance, and Laplacian depths to agree within 1.3 µm. An existing measurement may be corrected in Z only (discrepancy 0.8-5 µm); a missing position may be added if compatible with the prediction and other tracks.
 
-**peaks.csv : une ligne par maximum exploré**
+The validation module does not create `low_refocus/tracks.csv`. Accepted results are in root `low_refocus.csv` and `low_refocus_events.csv` under `--out`. The log contains `trajectory`, `frame`, `action`, `prior_z`, `new_z`. No correction occurred in `film_0`.
 
-| Champ | Description |
-|---|---|
-| trajectory, frame | Piste et image où une position est recherchée. |
-| window | Taille de la fenêtre de focalisation : 5 ou 9 pixels. |
-| method | arith, ten, variance, gradient, lap ou intensity. |
-| x, y, z | Coordonnées du maximum du critère en µm. |
-| relative_contrast | (maximum du profil Z - médiane du profil) / maximum, avec plancher numérique au dénominateur. |
-| pred_x, pred_y, pred_z | XYZ prédit à partir des deux modèles temporels, en µm. |
-| interior_peak | True si le maximum ne se trouve pas au premier ou dernier plan de la recherche axiale. |
+**Summary of the four `film_0` subdirectories**
 
-**events.csv : uniquement les ajouts validés**
+| Subdirectory | CSV files present |
+|---|---:|
+| `edge_refocus` | 3 (2 empty) |
+| `loc_film_bruit_fond_plat_mean` | 707 |
+| `loc_film_bruit_fond_plat_mean_adaptive_balanced` | 1,407 |
+| `low_refocus` | 0 (no targets) |
 
-| Champ | Description |
-|---|---|
-| trajectory, frame | Piste et image de la mesure ajoutée. |
-| method | Critère choisi parmi les maxima concordants. |
-| support | Nombre de critères distincts en accord à moins de 1 µm. |
-| prediction_distance | Distance XYZ du maximum retenu à la prédiction, en µm. |
-
-Sélection : fenêtre 5, maximum intérieur, contraste > 0,08 ; au moins trois critères concordants, dont arith ou ten. Le point doit rester à 2,8 µm ou moins de la prédiction et du dernier point, et à 2 µm ou plus des positions déjà présentes. Au plus 8 ajouts par extrémité.
-
-Les maxima ne sont pas tous acceptés. En l'absence de candidats, peaks.csv et events.csv peuvent être vides sans en-tête, comme dans film_0. Le journal edge_refocus_events.csv à la racine, lui, conserve un en-tête stable.
-
-### 14.2. Locate — dictionnaires au MAD fixe
-
-Répertoire : loc_film_bruit_fond_plat_mean/
-
-Module : reconstruct_common.py, cartes maps, seuillage/CCL historique. Le nom mean désigne la division par la moyenne temporelle des hologrammes, et non le critère de moyenne arithmétique.
-
-K=25 pour toutes les composantes. La médiane b et l'échelle robuste 1,4826 × MAD sont calculées localement ; seuil b + K × échelle robuste, interpolé sur le volume. Composantes connexes 26-voisins et centroïdes pondérés par la carte. Pas de subdivision adaptative dans ces tables.
-
-| CSV agrégé (100 images) | Critère et nombre de lignes |
-|---|---|
-| SUM_OF_VARIANCE.csv | Variance locale de l’amplitude : 10 367 détections. |
-| TENEGRAD.csv | Amplitude du gradient de Sobel : 9 374 détections. |
-| SUM_OF_GRADIENT.csv | Carré du gradient de Sobel : 10 259 détections. |
-| SUM_OF_LAPLACIAN.csv | Carré du Laplacien : 10 517 détections. |
-| SUM_OF_INTENSITY.csv | Intensité (amplitude au carré) : 9 873 détections. |
-| MEAN_ARITH_ALL.csv | Moyenne arithmétique des cinq cartes : 9 935 détections. |
-| MEAN_GEO_ALL.csv | Moyenne géométrique des cinq cartes : 10 037 détections. |
-
-| Colonne | Signification |
-|---|---|
-| frame | Numéro de l'hologramme (0 à 99). |
-| particle | Numéro local de la détection dans cette image et ce critère. |
-| x, y, z | Centroïde pondéré de la composante, en µm. |
-| voxels | Nombre de voxels de la composante connexe. |
-
-by_frame/000_<critère>.csv à 099_<critère>.csv : mêmes colonnes, mais une seule image. 700 CSV par image au total, 7 CSV agrégés, soit 707 CSV. 100 marqueurs .done. protocol.json décrit les paramètres du calcul (voir 14.4).
-
-Ces dictionnaires servent de référence au seuillage adaptatif. Ils ne sont pas utilisés par le tracking par défaut. --no-adaptive-mad utilise directement le jeu fixe.
-
-### 14.3. Locate — dictionnaires MAD adaptatifs
-
-Répertoire : loc_film_bruit_fond_plat_mean_adaptive_balanced/
-
-Modules : reconstruct_common.py et adaptive_ccl.py (adapt, split_candidates, choose). À partir des mêmes composantes initiales, les amas admissibles sont examinés à K=30,35,...,100. Profil balanced : noyaux séparés, contrastés et persistants à K+5. Si une division est validée, ses centroïdes enfants remplacent le centroïde parent. Sinon le point initial reste inchangé.
-
-| CSV agrégé (100 images) | Effectifs, divisions acceptées et K maximal observé |
-|---|---|
-| SUM_OF_VARIANCE.csv | 10 415 détections ; 46 divisions ; +48 détections ; K max = 90. |
-| TENEGRAD.csv | 9 382 détections ; 8 divisions ; +8 détections ; K max = 45. |
-| SUM_OF_GRADIENT.csv | 10 313 détections ; 54 divisions ; +54 détections ; K max = 85. |
-| SUM_OF_LAPLACIAN.csv | 10 554 détections ; 37 divisions ; +37 détections ; K max = 95. |
-| SUM_OF_INTENSITY.csv | 9 963 détections ; 89 divisions ; +90 détections ; K max = 95. |
-| MEAN_ARITH_ALL.csv | 9 949 détections ; 14 divisions ; +14 détections ; K max = 75. |
-| MEAN_GEO_ALL.csv | 10 077 détections ; 37 divisions ; +40 détections ; K max = 90. |
-
-**Champs des sept fichiers agrégés et des CSV par image**
-
-| Colonne | Signification |
-|---|---|
-| frame, particle | Indice d'image et numéro local de détection dans la table adaptative. |
-| x, y, z | Centroïde pondéré du parent non divisé ou du noyau enfant, en µm. |
-| voxels | Nombre de voxels de la composante retenue. |
-| MAD | Multiplicateur K du seuil local, 25 si inchangé ; K relevé si division. |
-| parent | Indice de la composante connexe initiale (dans cette image et ce critère). Plusieurs enfants peuvent partager ce parent. |
-
-Ce sont les sept dictionnaires réellement utilisés par le pipeline legacy par défaut. ARITH et TENEGRAD construisent les deux candidats initiaux ; les autres critères contribuent aux corrections ultérieures. particle n'est pas un identifiant de trajectoire et ne doit pas servir à relier des images.
-
-### 14.4. Locate — fichiers par image et protocole
-
-| Nom de fichier | Contenu |
-|---|---|
-| by_frame/000_<critère>.csv à 099_<critère>.csv | 700 CSV adaptatifs, avec les huit champs décrits en 14.3. |
-| by_frame/000_<critère>_splits.csv à 099_<critère>_splits.csv | 700 journaux de subdivision : une ligne par parent effectivement divisé ; en-tête même si aucune division. |
-| by_frame/000.done à 099.done | 100 marqueurs de fin de calcul par image, non CSV. |
-| protocol.json | Métadonnées de reconstruction et de provenance ; non CSV. |
-
-**Champs de *_splits.csv (adaptatif uniquement)**
-
-| Colonne | Signification |
-|---|---|
-| config | Profil adaptatif, balanced par défaut. |
-| parent | Indice de la composante initiale dans l'image et le critère. |
-| level | Multiplicateur K retenu pour la division. |
-| nchildren | Nombre de noyaux retenus ; le gain de détections est nchildren - 1. |
-| parent_x, parent_y, parent_z | Centroïde initial avant division, en µm. |
-| parent_voxels | Taille de la composante initiale, en voxels. |
-
-**protocol.json (dans chacun des deux dossiers Locate)**
-
-methods : critères ; NX, NY, NZ, DX, DZ : géométrie ; window : fenêtre ; MAD : K initial ; high_pass, low_pass, na, normalization : optique ; nframes, files : nombre de BMP et leurs indices, noms et SHA-256 ; film : nom historique ; connectivity : 26 ; truth_used_for_detection : false ; threshold_mode, adaptive_profile, adaptive_levels : mode et seuils.
-
-Inventaire : 1 407 CSV adaptatifs (7 agrégés, 700 par image, 700 journaux) + 707 CSV fixes = 2 114 CSV. Les dictionnaires fixes et adaptatifs sont distincts ; les agrégés concatènent les fichiers par image, sans tracking.
-
-### 14.5. low_refocus/ — cibles et profils
-
-Module : refocus_low_common.py, appelé sur reverse.csv. Il cherche des positions existantes à Z < 9 µm et des extrémités prédites à Z <= 12 µm, avec vitesse admissible. Le champ entier est propagé sur 0 à 15 µm (limité au volume), au pas 0,1 µm. Région locale centrée sur la cible, disque XY de rayon 0,5 µm.
-
-**targets.csv : liste des cibles avant refocalisation**
-
-| Champ | Description |
-|---|---|
-| trajectory, frame | Piste et image de la cible. |
-| x, y, z | Position existante ou prédite, en µm. |
-| existing | True pour un point déjà présent ; False pour une position terminale prédite. |
-
-**profiles.csv : profils axiaux de focalisation**
-
-| Champ | Description |
-|---|---|
-| trajectory, frame | Piste et image de la cible. |
-| norm | Normalisation optique : mean (division), subtract ou raw. |
-| window | Fenêtre de focalisation 5 ou 9 pixels. |
-| method | intensity, ten, arith, lap ou var. |
-| z | Profondeur du plan en µm. |
-| focus | Maximum dans le disque XY pour ce plan, divisé par le maximum global du profil du même critère et de la même fenêtre. |
-
-Les profils contiennent une ligne par profondeur, critère, fenêtre et cible. Au réglage nominal de 151 plans, cela représente 1 510 lignes par cible effectivement analysée (151 × 5 critères × 2 fenêtres).
-
-Aucun de ces fichiers n'existe dans le dernier film_0 : le script a affiché NO_REFOCUS_TARGETS. Le dossier est vide, mais l'étape est activée. Cela ne constitue pas une erreur.
-
-### 14.6. low_refocus/ — maxima et validation
-
-**peaks.csv : maxima candidats des profils**
-
-| Champ | Description |
-|---|---|
-| trajectory, frame | Piste et image de la cible. |
-| norm, window, method | Normalisation, fenêtre et critère du profil. |
-| z, x, y | Profondeur du pic et position du maximum XY, en µm. |
-| relative | Valeur du maximum candidat divisée par le maximum global du profil. |
-| global_max | True pour le maximum global (toujours inclus). |
-| existing | Indique si la position cible existait déjà. |
-| prior_z, prior_x, prior_y | Coordonnées initiales ou prédites, en µm. |
-
-Les pics secondaires sont recherchés avec une proéminence minimale de 1,5 % du maximum global du profil. Le maximum global est ajouté même s'il est en bord du profil.
-
-Validation : tracking_refocus_apply.py utilise les maxima globaux à fenêtre 5, avec accord des profondeurs arith, ten, var et lap à 1,3 µm. Une mesure existante peut être corrigée uniquement en Z (écart 0,8 à 5 µm) ; une position manquante peut être ajoutée si elle reste compatible avec la prédiction et les autres pistes.
-
-Le module de validation ne crée pas de tracks.csv dans low_refocus/. Les résultats acceptés sont dans low_refocus.csv et low_refocus_events.csv à la racine de --out. Le journal contient trajectory, frame, action, prior_z, new_z. Dans film_0, aucune correction n'a eu lieu.
-
-**Bilan des quatre sous-répertoires pour film_0**
-
-| Sous-répertoire | CSV réellement présents |
-|---|---|
-| edge_refocus | 3 (dont 2 vides) |
-| loc_film_bruit_fond_plat_mean | 707 |
-| loc_film_bruit_fond_plat_mean_adaptive_balanced | 1 407 |
-| low_refocus | 0 (aucune cible) |
-
-Total sous-répertoires : 2 117 CSV ; avec les 33 CSV à la racine, total général : 2 150. Inventaire vérifié sans modification des résultats ni du code.
+Subdirectory total: 2,117 CSVs; with 33 CSVs at the root, 2,150 overall. Inventory verified without changing results or code.

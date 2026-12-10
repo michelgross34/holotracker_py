@@ -16,6 +16,8 @@
 - Les deux premières pages de `doc/USER_GUIDE.pdf` ont été régénérées depuis le guide et inspectées visuellement ; elles indiquent le défaut `both`, le comportement de `all` et les chemins de sortie.
 - Vérification `both` / `all` : `tracking_directions()` donne `('both',)` ou `('both', 'forward', 'backward')`. Le candidat `both` est identique dans les deux modes ; un essai synthétique en mémoire sur 12 images et 2 particules a confirmé les positions, statistiques et événements identiques. Mais `all` sélectionne le candidat au meilleur score parmi les trois directions, donc son résultat final peut être forward ou backward au lieu du consensus `both`.
 - Aucune compilation, aucun calcul et aucun test logiciel n'ont été exécutés pour cette mise à jour documentaire.
+- Le `doc/USER_GUIDE.md` a été traduit en anglais et le `doc/USER_GUIDE.pdf` a été régénéré en 14 pages avec XeLaTeX. Les deux premières pages ont été rendues et vérifiées visuellement ; le texte extrait du PDF est en anglais. Aucun calcul ni test logiciel n'a été exécuté. La tentative d'installation de paquets Markdown/PDF par pip n'a pas abouti ; le PDF a finalement été généré à partir d'une conversion locale Markdown-LaTeX.
+- Commit local de traduction : `545c6f4` (guide Markdown, PDF et présent journal). Le push vers `origin/main` a échoué avec `SEC_E_NO_CREDENTIALS`; l'écriture via le connecteur GitHub nécessite une approbation qui n'est pas disponible dans cette session. Ces fichiers restent donc à pousser depuis une session GitHub authentifiée.
 
 ## Contenu exclu
 
