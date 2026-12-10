@@ -1,6 +1,12 @@
-# HoloTracker Python Unified V2
+# HoloTracker_Py
 
-This repository contains a modified version of the HoloTracker code. The upstream HoloTracker repository remains unchanged: [DigitalHolography/HoloTracker](https://github.com/DigitalHolography/HoloTracker).
+The main goal of `holotracker_py` is to build on HoloTracker and produce more localization information than the original implementation. It uses this additional information to improve tracking and to check that the final trajectories are consistent with expected particle motion. In particular, a particle is unlikely to change direction abruptly, and it is not expected to appear or disappear in the middle of an acquisition sequence unless it enters or leaves through the boundary of the measurement area.
+
+`holotracker_py` adds a post-processing stage that is not present in the original HoloTracker code. This stage uses the additional localization information to review and correct trajectory segments that appear implausible. Tests on simulated holograms show substantially greater tracking accuracy than the original HoloTracker implementation.
+
+The upstream HoloTracker repository has not been modified: [DigitalHolography/HoloTracker](https://github.com/DigitalHolography/HoloTracker).
+
+
 
 ## Modifications
 
@@ -19,11 +25,15 @@ The main idea is to localize particles with many methods so their results can be
 
 Place the BMP input frames in `data/film_0` or provide another directory with `--dataset`. The number of BMP files determines the sequence length.
 
+Example comparing all tracking modes:
+
 ```powershell
-python tracking_unified.py --dataset data/film_0 --out results/film_0 --tracking all
+python tracking_unified.py --dataset data/film_0 --out results/film_0
 ```
 
-By default, the temporal mean is removed using division (`--mean-mode divide`), the numerical aperture is 0.8, adaptive MAD thresholding is enabled, and `--tracking all` compares forward, backward, and consensus tracking. Use `--no-remove-mean` to keep the original signal, or `--mean-mode subtract` to subtract the temporal mean.
+Detailed results are written to `holotracker_py/results/film_0`. The final trajectory file is `holotracker_py/results/film_0/tracks.csv`.
+
+By default, the temporal mean is removed using division (`--mean-mode divide`), the numerical aperture is 0.8, adaptive MAD thresholding is enabled, and `--tracking both` produces a consensus from links shared by the forward and backward passes. `--tracking all` evaluates the consensus and both one-way tracks, then keeps the highest-scoring candidate; the final result may therefore be forward, backward, or consensus. Use `--no-remove-mean` to keep the original signal, or `--mean-mode subtract` to subtract the temporal mean.
 
 `--focus all` (the default) computes dictionaries for all seven localization criteria. The separate `--selection legacy` option (also the default) compares the arithmetic-only tracking candidate with the historical fusion of arithmetic and TENEGRAD; it often gives the best results in tested cases. Use `--selection all` for exhaustive candidate selection. The chosen candidate and its scores are recorded in `selection.csv`. Post-processing is enabled by default; `--postprocess 0` disables all post-tracking corrections. Each correction also has an individual command-line option.
 

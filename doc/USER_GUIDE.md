@@ -7,8 +7,10 @@ Depuis PowerShell, se placer dans le répertoire du projet. Les BMP monochromes 
 ```powershell
 cd E:/msna6/test_chat_on_steroid/holotracker_py
 python tracking_unified.py --dataset data/film_0 `
-    --out results/film_0 --focus all --tracking all --predictor 0
+    --out results/film_0
 ```
+
+Depuis le répertoire du projet, les résultats détaillés sont enregistrés dans `results/film_0`, soit `holotracker_py/results/film_0` depuis le répertoire parent. Le fichier final des trajectoires est `holotracker_py/results/film_0/tracks.csv`.
 
 | Option | Défaut | Valeurs / fonction |
 |---|---|---|
@@ -39,7 +41,7 @@ Les paramètres optiques fixes sont lambda = 0,660 µm et indice du milieu 1,33.
 
 | Option | Défaut | Valeurs / fonction |
 |---|---|---|
-| --tracking / --tracking-mode | all | all / forward / backward / both |
+| --tracking / --tracking-mode | both | both / all / forward / backward |
 | --rx / --search-range-xy | 5 | Rayon XY, µm (> 0) |
 | --rz / --search-range-z | 5 | Rayon Z, µm (> 0) |
 | --memory | 3 | Images manquantes tolérées (entier >= 0) |
@@ -54,7 +56,7 @@ Les paramètres optiques fixes sont lambda = 0,660 µm et indice du milieu 1,33.
 | --dicts | Aucun | Chemin des dictionnaires ; exige --reuse-dicts |
 | --help / -h | Inactif | Afficher toutes les options |
 
-**Sens de suivi.** forward : chronologique ; backward : inverse, puis restauration des indices ; both : consensus des liaisons communes aux deux sens, puis reconnexion ; all (défaut) : compare les trois modes.
+**Sens de suivi.** `forward` suit la séquence dans l'ordre chronologique. `backward` la suit en sens inverse, puis restaure les indices d'image. `both` (défaut) exécute les deux sens et ne conserve dans le consensus que les liaisons communes aux deux suivis. `all` calcule ces trois candidats (`both`, `forward`, `backward`), les compare selon leur score et retient le meilleur ; le résultat final peut donc être un suivi dans un seul sens plutôt que le consensus.
 
 **Prédicteur.** Avec --predictor 1, la recherche est centrée sur la position prédite par régression linéaire de la vitesse sur les dernières positions (au plus --span). Avec 0 (défaut), TrackPy utilise la dernière position. --span intervient aussi dans la reconnexion, même sans prédicteur. Les rayons définissent une porte ellipsoïdale ; --memory permet de retrouver une particule après une absence. --min-track est limité au nombre N d'images.
 
