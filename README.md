@@ -9,7 +9,11 @@ This repository contains a modified version of the HoloTracker code. The upstrea
 3. The code adjusts the MAD threshold to find settings that produce the best localization results.
 4. It selects the most suitable dictionary, or combination of dictionaries, for tracking.
 5. The tracking code is the same as HoloTracker's, but tracking is run in both forward and reverse time order.
-6. After tracking, the trajectory file is checked and post-processed to improve trajectory quality. The post-processing steps can correct velocity discontinuities, crossings, gaps, branches, isolated points, and some detections near image edges or at low Z.
+6. After tracking, the trajectory file is checked to find and correct errors. The code also consults Locate logs and outputs from methods that were not used for the selected tracking dictionary. It uses these additional localization results to validate detections and recover particles that the selected method missed. Trajectory checks also use expected particle behavior: a particle (for example, a bacterium) should not suddenly disappear in the middle of a sequence unless it leaves the detection area, and it should not change direction too abruptly. Post-processing can correct velocity discontinuities, crossings, gaps, branches, isolated points, and some detections near image edges or at low Z.
+
+## Overall approach
+
+The main idea is to localize particles with many methods so their results can be cross-checked. The code uses this evidence to validate detections, recover missed particles, and check that the final trajectories are consistent with expected particle behavior.
 
 ## Usage
 
