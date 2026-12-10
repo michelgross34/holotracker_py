@@ -1,0 +1,16 @@
+# Input datasets and generated tracking outputs
+/data/
+/result/
+/results/
+
+# Python bytecode and local environment files
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+.env.*
+
+# Windows Explorer artifacts
+desktop.ini
+*.lnk
