@@ -25,6 +25,6 @@ python tracking_unified.py --dataset data/film_0 --out results/film_0 --tracking
 
 By default, the temporal mean is removed using division (`--mean-mode divide`), the numerical aperture is 0.8, adaptive MAD thresholding is enabled, and `--tracking all` compares forward, backward, and consensus tracking. Use `--no-remove-mean` to keep the original signal, or `--mean-mode subtract` to subtract the temporal mean.
 
-With `--focus all` (the default), the program compares the individual localization methods and their pairwise combinations. It records the selection and scores in `selection.csv`. Post-processing is enabled by default; `--postprocess 0` disables all post-tracking corrections. Each correction also has an individual command-line option.
+`--focus all` (the default) computes dictionaries for all seven localization criteria. The separate `--selection legacy` option (also the default) compares the arithmetic-only tracking candidate with the historical fusion of arithmetic and TENEGRAD; it often gives the best results in tested cases. Use `--selection all` for exhaustive candidate selection. The chosen candidate and its scores are recorded in `selection.csv`. Post-processing is enabled by default; `--postprocess 0` disables all post-tracking corrections. Each correction also has an individual command-line option.
 
-See the [user guide](doc/GUIDE_UTILISATION.md) and [PDF guide](doc/GUIDE_UTILISATION.pdf) for all options, output files, processing steps, and defaults. Python dependencies are listed in `requirements.txt`.
+See the [user guide](doc/USER_GUIDE.md) and [PDF guide](doc/USER_GUIDE.pdf) for all options, output files, processing steps, and defaults. Python dependencies are listed in `requirements.txt`.

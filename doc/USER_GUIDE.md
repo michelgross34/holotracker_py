@@ -29,6 +29,9 @@ python tracking_unified.py --dataset data/film_0 `
 | --adaptive-mad | Actif | Subdivision adaptative |
 | --no-adaptive-mad | Inactif | Multiplicateur K fixe |
 | --focus | all | all / variance / tenegrad / gradient / laplacian / intensity / arithmetic / geometric |
+| --selection | legacy | legacy / all : stratégie de sélection du candidat de tracking. legacy compare le suivi arithmetic au candidat fusionné arithmetic/TENEGRAD ; all évalue les candidats individuels, d'accord et fusionnés. legacy donne souvent les meilleurs résultats dans les cas testés. |
+
+`--focus` choisit les critères Locate calculés (all par défaut). `--selection` choisit les candidats évalués pour le tracking (legacy par défaut). Ce sont deux options indépendantes. Le mode `all` de `--selection` réalise une recherche exhaustive ; le mode `legacy` suit la stratégie historique arithmetic/TENEGRAD.
 
 Les paramètres optiques fixes sont lambda = 0,660 µm et indice du milieu 1,33. Tous les BMP doivent correspondre à nx et ny. Par défaut : plans Z de 0 à 99,5 µm. Un pas axial deux fois plus petit avec deux fois plus de plans conserve environ la même profondeur et double la mémoire des volumes. La limite d'indexation CUDA est nx*ny*nz < 2^31.
 
@@ -99,6 +102,13 @@ python tracking_unified.py --dataset data/film_0 `
     --rx 3 --rz 5 --memory 2 --min-track 20 --predictor 1
 ```
 
+**Sélection exhaustive des candidats de tracking (mode non-default) :**
+
+```powershell
+python tracking_unified.py --dataset data/film_0 `
+    --out results/film_0_selection_all --selection all
+```
+
 **Refaire le tracking sans recalcul optique (dictionnaires par défaut) :**
 
 ```powershell
@@ -141,7 +151,9 @@ Chaque dossier contient aussi by_frame/ (CSV par image, marqueurs .done, et jour
 
 ## 5. Comment les dictionnaires sont choisis pour TrackPy
 
-En mode --focus all, le choix n'est pas fixé à l'avance. Le programme teste des associations temporelles sur plusieurs dictionnaires, puis classe les trajectoires obtenues. Il n'utilise ni vérité terrain ni nombre théorique de particules.
+`--focus` contrôle les critères de localisation ; `--selection` contrôle la recherche des candidats de tracking. Les deux valeurs par défaut sont `--focus all` et `--selection legacy`. Le mode legacy compare un suivi du dictionnaire arithmetic à une fusion historique construite à partir des dictionnaires arithmetic et TENEGRAD. Il donne souvent les meilleurs résultats dans les cas testés, sans garantie pour chaque jeu de données. Le mode `--selection all` teste les critères et les associations par paires, puis classe les trajectoires sans vérité terrain ni nombre théorique de particules.
+
+Les trois familles de candidats décrites ci-dessous (dictionnaires individuels, accords et fusions) détaillent le mode exhaustif `--selection all`.
 
 **1. Dictionnaires individuels.** Code : focus_selection.py (select_candidates), tracking_simple.py (clean, link_trackpy, run_modes, consensus, join_fragments, filter_tracks). Les sept CSV servent séparément d'entrée à TrackPy. Les points invalides et ceux de la bande XY de quatre pixels sont exclus. Les positions sont associées selon le rayon, la mémoire et le prédicteur choisis. Les fragments sont reconnectés et les pistes courtes filtrées.
 
@@ -149,14 +161,14 @@ En mode --focus all, le choix n'est pas fixé à l'avance. Le programme teste de
 
 **3. Fusion des suivis.** Code : tracking_fusion.py (align, fuse), appelé par focus_selection.py (select_candidates). Chaque accord constitue un squelette de trajectoires. Le suivi individuel de meilleur score des deux critères sert de donneur (exception historique : arithmétique pour ARITH/TENEGRAD). L'appariement des pistes exige des votes spatiaux à 0,8 µm, au moins 5 votes et une pureté de 80 %. Des positions manquantes sont récupérées du donneur si elles restent compatibles avec la trajectoire, sans doublon. La fusion intervient APRES les appels à TrackPy, et non comme un nouveau dictionnaire soumis à TrackPy.
 
-| Candidats | Par sens | Avec --tracking all |
+| Candidats en --selection all | Par sens | Avec --tracking all |
 |---|---:|---:|
 | Suivis individuels | 7 | 21 |
 | Suivis sur les accords | 21 | 63 |
 | Fusions de suivis | 21 | 63 |
 | Total maximal | 49 | 147 |
 
-Avec --tracking all, forward et backward sont calculés une seule fois par dictionnaire individuel ou accord ; both est dérivé de ces deux suivis. Des candidats vides ou indisponibles peuvent être exclus. Avec --focus variance, par exemple, seul ce critère est suivi, dans les sens demandés ; ni accord ni fusion multicritère.
+En mode --selection all avec --tracking all, forward et backward sont calculés une seule fois par dictionnaire individuel ou accord ; both est dérivé de ces deux suivis. Des candidats vides ou indisponibles peuvent être exclus. Avec --focus variance, par exemple, seul ce critère est suivi, dans les sens demandés ; ni accord ni fusion multicritère.
 
 Le score détaillé est décrit à la page suivante. Le meilleur candidat est conservé avant les corrections de vitesse, croisements, Hermite, récupération terminale et refocalisation. En mode individuel, les corrections nécessitant plusieurs dictionnaires sont désactivées. Le score de sélection ne constitue pas une garantie d'identité correcte.
 
@@ -174,7 +186,7 @@ S = N_mesures - 12 E_int - 2 E_bord - 0,5 H - P
 | H | Nombre de positions manquantes dans les trous internes |
 | P | Pénalité de concordance multicritère |
 
-Les extrémités au premier ou dernier instant du film ne sont pas pénalisées. Pour --focus all, les détections des sept dictionnaires sont regroupées par image, avec appariement à 0,85 µm. Chaque groupe conserve une position mesurée (priorité arithmétique puis TENEGRAD) et le nombre de critères qui le soutiennent. Les positions du candidat sont appariées à ces groupes, à 1 µm au maximum. P = N0 + 0,75 N1 + 0,25 N2, où Nk compte les positions soutenues par k critères. Aucun coût supplémentaire pour 3 critères ou plus. En mode individuel, P = 0.
+Les extrémités au premier ou dernier instant du film ne sont pas pénalisées. En mode --selection all, pour --focus all, les détections des sept dictionnaires sont regroupées par image, avec appariement à 0,85 µm. Chaque groupe conserve une position mesurée (priorité arithmétique puis TENEGRAD) et le nombre de critères qui le soutiennent. Les positions du candidat sont appariées à ces groupes, à 1 µm au maximum. P = N0 + 0,75 N1 + 0,25 N2, où Nk compte les positions soutenues par k critères. Aucun coût supplémentaire pour 3 critères ou plus. En mode --selection legacy ou avec un seul critère, P = 0.
 
 Le candidat de score maximal est retenu. En cas d'égalité, le premier évalué est conservé (arithmétique en premier ; both avant forward et backward si all). Le score est une heuristique sans vérité terrain : il favorise les mesures nombreuses, continues et concordantes, mais ne garantit pas la meilleure IDF1.
 
@@ -354,7 +366,7 @@ python -u tracking_unified.py --dataset data/film_0 --out results/film_0
 
 | Option | Valeur par défaut / rôle |
 |---|---|
-| --selection | legacy : arithmétique contre fusion arithmétique/TENEGRAD. all : sélection exhaustive. |
+| --selection | legacy (défaut) : arithmétique contre fusion arithmétique/TENEGRAD ; souvent le meilleur dans les cas testés. all : sélection exhaustive. |
 | --tracking | both : consensus direct/inverse. Autres : forward, backward, all. |
 | --focus | all : sept dictionnaires ; sinon un critère individuel. |
 | --na / --mad | 1,33 (ondes propagatives) / 25, avec MAD adaptatif. |
